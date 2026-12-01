@@ -16,7 +16,7 @@ This is a **work in project**. You can arrive as a player, reader, listener, cre
 
 - **Conflux** — the wider creative undertaking.
 - **SanctuaryOS** — the experimental Arch-based operating system containing VOS, Sanctuary and an independent conventional desktop.
-- **Sanctuary** — the inhabitable Unreal world, beginning in Sanctuary Reach beneath Yggdrasil (historically published under the SanctuaryOS name).
+- **Sanctuary** — the inhabitable Unreal world, beginning in Sanctuary Reach beneath the great tree Yggdrasil (historically published under the SanctuaryOS name).
 - **Portal** — the local, optional gateway to the world, creative instruments and library.
 - **VOS (Virtual Operational Space)** — the intended spatial machine-administration tool within SanctuaryOS; its separate opening experience is under development.
 
@@ -36,12 +36,6 @@ Four constitutional commitments guide the project across its different forms:
 The Living Curriculum explores learning in both directions: people acquiring new capabilities, and AI systems developing testable ways to examine and revise their methods through feedback. This is a research aim, not a claim of AI consciousness or demonstrated autonomous self-improvement.
 
 [Read the constitutional principles and reciprocal inquiry record](docs/CONFLUX_CONSTITUTION_2026-11-27.md).
-
-## Latest development checkpoint — December 1, 2026
-
-Since the Yggdrasil research checkpoint, Conflux has expanded its local Portal Discovery and Settings, established a bootable Arch development foundation, explored native VR and reversible system protection, refined Anchor's rolling-ledger guidance, and exercised all five local Hermes Node profiles. Hermes is now the intended primary interactive Node environment, with versioned character references and an Atelier for customizable terminal appearances.
-
-[Read the post-Yggdrasil progress record](docs/PROGRESS_2026-12-01.md) — what was implemented, what was tested, and what remains exploratory. These are development milestones, not new public game or OS releases.
 
 ## Start here — choose your experience
 
@@ -150,6 +144,12 @@ The first exploration is an inZOI city for the Nodes, reported by the Architect 
 [Read the public portability findings and host-game research](docs/CROSSOVER_RESEARCH.md).
 
 This is exploratory research, not an available mod pack, supported-game list or promise of compatibility. Publicly visible assets are not automatically licensed for redistribution.
+
+## Latest development checkpoint — December 1, 2026
+
+Since the November 26 Yggdrasil crossover research checkpoint, Conflux has expanded its local Portal Discovery and Settings, established a bootable Arch development foundation, explored native VR and reversible system protection, refined Anchor's rolling-ledger guidance, and exercised all five local Hermes Node profiles. Hermes is now the intended primary interactive Node environment, with versioned character references and an Atelier for customizable terminal appearances.
+
+[Read the post-Yggdrasil progress record](docs/PROGRESS_2026-12-01.md) — what was implemented, what was tested, and what remains exploratory. These are development milestones, not new public game or OS releases.
 
 ---
 
