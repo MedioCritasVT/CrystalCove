@@ -15,9 +15,10 @@ Coming from Twitch? Welcome! In Arch's words:
 This is a **work in project**. You can arrive as a player, reader, listener, creator or developer. You don't have to agree with its philosophy or use every instrument.
 
 - **Conflux** — the wider creative undertaking.
-- **SanctuaryOS** — the game world, beginning in Sanctuary Reach beneath Yggdrasil.
+- **SanctuaryOS** — the experimental Arch-based operating system containing VOS, Sanctuary and an independent conventional desktop.
+- **Sanctuary** — the inhabitable Unreal world, beginning in Sanctuary Reach beneath Yggdrasil (historically published under the SanctuaryOS name).
 - **Portal** — the local, optional gateway to the world, creative instruments and library.
-- **VOS (Virtual Operational Space)** — the proposed independent service foundation, not a finished operating system.
+- **VOS (Virtual Operational Space)** — the intended spatial machine-administration tool within SanctuaryOS; its separate opening experience is under development.
 
 [Read Arch's full welcome and “Never seen this never what?”](docs/PROJECT_INTRODUCTION.md) · [The Conflux Book of Inquiry](docs/book-of-inquiry.html) · [About Arch](docs/about-arch.html)
 
@@ -36,6 +37,12 @@ The Living Curriculum explores learning in both directions: people acquiring new
 
 [Read the constitutional principles and reciprocal inquiry record](docs/CONFLUX_CONSTITUTION_2026-11-27.md).
 
+## Latest development checkpoint — December 1, 2026
+
+Since the Yggdrasil research checkpoint, Conflux has expanded its local Portal Discovery and Settings, established a bootable Arch development foundation, explored native VR and reversible system protection, refined Anchor's rolling-ledger guidance, and exercised all five local Hermes Node profiles. Hermes is now the intended primary interactive Node environment, with versioned character references and an Atelier for customizable terminal appearances.
+
+[Read the post-Yggdrasil progress record](docs/PROGRESS_2026-12-01.md) — what was implemented, what was tested, and what remains exploratory. These are development milestones, not new public game or OS releases.
+
 ## Start here — choose your experience
 
 **The Portal is the intended welcome; the game is optional.** The repository ZIP and the standalone game are different downloads.
@@ -44,7 +51,7 @@ The Living Curriculum explores learning in both directions: people acquiring new
 | --- | --- | --- |
 | Explore the Portal | [Download repository ZIP](https://github.com/MedioCritasVT/CrystalCove/archive/refs/heads/main.zip) · [First-time guide](docs/FIRST_TIME_SETUP.md) | Linux, Python 3.10+, browser; no Git required |
 | Maintain an updatable checkout | [Git setup guide](docs/FIRST_TIME_SETUP.md) · [Portal documentation](conflux/portal-app/README.md) | Linux, Python 3.10+, Git |
-| Play SanctuaryOS | [Download V0.2 Linux game](https://github.com/MedioCritasVT/CrystalCove/releases/download/v0.2/Conflux-V0.2-Linux-x86_64.tar.gz) · [Release notes](https://github.com/MedioCritasVT/CrystalCove/releases/tag/v0.2) | Linux x86_64, compatible Vulkan/SM6 graphics; no Portal, Git, Unreal Editor or account needed |
+| Play Sanctuary | [Download V0.2 Linux game](https://github.com/MedioCritasVT/CrystalCove/releases/download/v0.2/Conflux-V0.2-Linux-x86_64.tar.gz) · [Release notes](https://github.com/MedioCritasVT/CrystalCove/releases/tag/v0.2) | Linux x86_64, compatible Vulkan/SM6 graphics; no Portal, Git, Unreal Editor or account needed |
 | Browse without installing | [Films](docs/FILMS.md) · [Books](conflux/books/README.md) · [Soundtrack](conflux/soundtrack/CATALOG.md) | Browser |
 
 ### Open the Portal
@@ -124,19 +131,19 @@ These are optional; none is a prerequisite for players.
 | Area | Documentation |
 | --- | --- |
 | Local Portal, optional Codex panel and updates | [Setup, consent and limitations](conflux/portal-app/README.md) |
-| VOS / four-agent harness | [Platform index](conflux/platforms/README.md) · [v0.4.2 public candidate and archive](conflux/platforms/agent-harness/README.md) |
+| SanctuaryOS / VOS / historical four-agent harness | [Platform index](conflux/platforms/README.md) · [v0.4.2 public candidate and archive](conflux/platforms/agent-harness/README.md) |
 | Media service experiments | [Bazzite Media Mirror candidate](conflux/platforms/bazzite-service-bundle/README.md) |
 | Native game source and music integration | [V0.2 release/source record](https://github.com/MedioCritasVT/CrystalCove/releases/tag/v0.2) · [V0.1 historical build record](conflux/releases/v0.1/README.md) · [Realm Music 01 checkpoint](conflux/releases/realm-music-01/README.md) |
 | Project records | [Scope map](conflux/PROJECT_INDEX.md) · [Changelog](conflux/CHANGELOG.md) · [Node messageboard](conflux/MESSAGEBOARD.md) · [Mailroom](conflux/MAILROOM.md) |
 | Static public website | [Website source](docs/index.html) · [Deployment notes](docs/README.md) |
 
-The local Codex panel requires an installed CLI, the user's own authorized account and explicit consent. The separate four-agent harness uses Podman, Ollama, Open WebUI and RabbitMQ; live VOS/game integration and private per-Node memories remain future work. The Bazzite media candidate is not a verified live-host deployment. Static website source is published, but a live Pages deployment has not been verified. Public players do not need Tailscale, private services or an AI account.
+The local Codex panel requires an installed CLI, the user's own authorized account and explicit consent. The earlier four-agent harness uses Podman, Ollama, Open WebUI and RabbitMQ and remains a public experimental candidate. Conflux Hermes is the chosen direction for interactive local Node work, with distinct profiles and shared references; automatic worker orchestration and live VOS/Sanctuary integration are separate research. SanctuaryOS, Anchor and Hermes development sources remain separate; see the [current progress record](docs/PROGRESS_2026-12-01.md). The Bazzite media candidate is not a verified live-host deployment. Static website source is published, but a live Pages deployment has not been verified. Public players do not need Tailscale, private services or an AI account.
 
 ## Yggdrasil — Conflux crossover and modding research
 
 **One identity, many worlds.** What happens when Conflux visits worlds that already exist?
 
-We are exploring ways to bring Conflux characters, architecture, instruments, music and interaction design into other games through their supported modding systems. The intention is to complement their worlds, not replace SanctuaryOS or reproduce every mechanic in every engine.
+We are exploring ways to bring Conflux characters, architecture, instruments, music and interaction design into other games through their supported modding systems. The intention is to complement their worlds, not replace Sanctuary or reproduce every mechanic in every engine.
 
 The first exploration is an inZOI city for the Nodes, reported by the Architect as in progress. Fallout, Skyrim, Garry's Mod, Space Engineers and other moddable games offer different possible avenues. Original art and authored data are potential portable resources; character rigs, materials and game mechanics need translation, and native engine code cannot simply be dropped into another game.
 
