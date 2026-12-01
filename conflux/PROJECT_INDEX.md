@@ -2,7 +2,7 @@
 
 **CFX-SHARED-20261109-07 · 2026-11-09 · Ratio**
 
-Conflux joins creative work, SanctuaryOS (the inhabitable world), VOS (the independent system foundation), and attributable Node collaboration. The current Unreal game is one developed part of that undertaking. This index maps recorded scope, including inactive and exploratory work; it is not an implementation backlog or approval of every idea.
+Conflux joins creative work, SanctuaryOS (the experimental operating system), Sanctuary (the inhabitable world), VOS (the intended spatial machine-administration tool inside SanctuaryOS), and attributable Node collaboration. See the [December 1 progress reconciliation](../docs/PROGRESS_2026-12-01.md) for current definitions; historical scope descriptions below retain their original terminology. The current Unreal game is one developed part of that undertaking. This index maps recorded scope, including inactive and exploratory work; it is not an implementation backlog or approval of every idea.
 
 Read this map first, then only relevant sources. Reading the index does not establish that its linked files have been read or verified. Recent execution details belong in [CHANGELOG.md](CHANGELOG.md); current assignment context belongs in [HANDOFF_LIMEN.md](HANDOFF_LIMEN.md).
 
@@ -450,3 +450,7 @@ Area 19 clarification: screenshots enter personal Grimoire pages only by explici
 ## Published project media
 
 [Concept art and development-media catalog](concept-art/README.md) maps the scoped unique media and original source fingerprints. Character/world references and compact videos are browsable in the repository; development archives are linked by exact part/path. Historical, diagnostic and unfinished material is explicitly labeled, with no new artistic approval implied. Original local folders and nonmedia records remain at their source; public copies do not imply every referenced local file was uploaded.
+
+## 2026-12-01 — Current project relationships and status addendum
+
+See the [post-Yggdrasil progress record](../docs/PROGRESS_2026-12-01.md) for the November 26–December 1 update. The original 35-area scope map is retained; this addendum does not renumber historical areas or promote every proposal. For active interpretation, SanctuaryOS now names the entire Arch-based OS, Sanctuary the Unreal world, and VOS the separate intended spatial administration layer. Portal Discovery/Settings and the constitutional principles are merged on the public branch. Separate development tracks include SOS-001 bootable Arch VM, SOS-002 authenticated protection, native host VR sample acceptance, ongoing SOS-003 spatial transitions, Anchor rolling-ledger guidance, and Conflux Hermes with five local Node profiles, provenance-aware retrieval and Atelier. The Architect selected Hermes for interactive Node work; the older four-agent stack is retained as a distinct orchestration research candidate. Yggdrasil export adapters and host-game experiments remain exploratory. See the linked record for evidence classes and limits.
