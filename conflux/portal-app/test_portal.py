@@ -101,6 +101,21 @@ class PortalSmokeTest(unittest.TestCase):
         self.assertEqual(len(tour["items"]), 4)
         self.assertEqual(tour["release_tag"], "conflux-portal-tour-v0.1")
 
+    def test_public_technical_atlas(self):
+        _, home = self.get('/')
+        self.assertIn('id="node-atlas"', home)
+        self.assertIn('href="/technical-atlas.html"', home)
+        status, body = self.get('/technical-atlas.html')
+        self.assertEqual(status, 200)
+        self.assertIn('Public Technical Atlas', body)
+        self.assertEqual(body.count('class="map"'), 5)
+        self.assertEqual(body.count('Five Node perspectives'), 5)
+        for private_marker in ('QuantumCove', 'Conflux-Hermes', 'AnchorRepo', 'YggdrasilAssets', '/home/architect', 'DISCORD_BOT_TOKEN'):
+            self.assertNotIn(private_marker, body)
+        with self.assertRaises(HTTPError) as unknown:
+            urlopen(self.base + '/technical-atlas-private.html', timeout=3)
+        self.assertEqual(unknown.exception.code, 404)
+
     def test_self_hosted_offline_fonts_and_bounded_routes(self):
         for name in ("Marcellus-Latin.woff2", "SourceSans3-Latin.woff2",
                      "JetBrainsMono-Latin.woff2"):

@@ -324,6 +324,8 @@ class Handler(BaseHTTPRequestHandler):
         route = urlsplit(self.path).path
         if route in ("/", "/downloads", "/index.html"):
             return self.serve_file(ROOT / "index.html", "text/html; charset=utf-8")
+        if route == "/technical-atlas.html":
+            return self.serve_file(ROOT / "technical-atlas.html", "text/html; charset=utf-8")
         if route in ("/about-arch.html", "/philosophy.html"):
             return self.serve_file(ROOT.parents[1] / "docs" / route.lstrip("/"), "text/html; charset=utf-8")
         if route in ("/book-of-inquiry", "/book-of-inquiry.html"):

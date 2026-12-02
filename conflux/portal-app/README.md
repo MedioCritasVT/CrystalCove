@@ -289,6 +289,10 @@ The **Meet the Nodes** room now includes an interactive, Architect-centered radi
 
 Profiles separate the Node's conceptual role, current associated AI tool, project responsibilities and **general GitHub access**. These labels are curated information, **not** live authorization checks or autonomous AI sessions. The familiar character-study cards remain below the Atlas. The Architect observed a glitch-like appearance in **Specula's Atlas bubble**, considers it narratively meaningful, and explicitly asked that it be preserved. Do not normalize or redesign that effect without review; its underlying cause and any intentional lore treatment remain undetermined. Atlas data is in `node_atlas.js`; presentation is in `node_atlas.css`.
 
+### Public Technical Atlas
+
+Meet the Nodes includes a separate link to `/technical-atlas.html`, an offline, read-only public-source reference with five grouped technical maps, exact public identifiers, source links and Limen-authored comparative Node lenses. The original radial Node Atlas remains unchanged. Private implementation maps and correspondence are not included. This reference does not connect to local agents or change permissions, storage, navigation rooms or dependencies.
+
 ## VOS Instruments · Workflow guide (local preview)
 
 The **Workflow** section in VOS Instruments lets a visitor choose a task **concept** (technical, practical, design, problem-solving, critical thinking, optional support, exploration) and see **which Nodes might offer useful perspectives, and why**. This is not a checklist generator or a mandatory assignment system. An optional typed idea acts as a label only; changing the text does not analyze or reroute it.
