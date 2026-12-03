@@ -63,6 +63,7 @@ jobs:
         run: |
           node test_ui.js
           node test_atlas_workflow.js
+          node test_migration.js
       - name: External link tab/window/cancel choice smoke
         working-directory: conflux/portal-app
         run: node test_link_choice.js
