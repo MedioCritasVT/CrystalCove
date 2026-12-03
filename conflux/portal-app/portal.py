@@ -269,8 +269,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(
                 "Content-Security-Policy",
                 "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                "script-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-                "connect-src 'self'; media-src 'self' https://github.com https://*.githubusercontent.com; "
+                "script-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+                ("connect-src https://api.github.com https://codeload.github.com; " if path == ROOT / "apps" / "migration.html" else "connect-src 'self'; ") +
+                "media-src 'self' https://github.com https://*.githubusercontent.com; "
                 "base-uri 'none'; form-action 'none'")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
@@ -418,6 +419,8 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith("/music/audio/"):
             asset = music_library.local_asset(route[len("/music/audio/"):])
             return self.serve_music(asset) if asset else self.respond(404, {"error": "unknown-track"})
+        if route == "/apps/migration":
+            return self.serve_file(ROOT / "apps" / "migration.html", "text/html; charset=utf-8")
         if route in ("/apps/atelier", "/apps/ledger"):
             file = "atelier.html" if route == "/apps/atelier" else "ledger.html"
             return self.serve_file(ROOT / "apps" / file, "text/html; charset=utf-8")
