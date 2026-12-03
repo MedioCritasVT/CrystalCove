@@ -269,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(
                 "Content-Security-Policy",
                 "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-                "script-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                "script-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
                 ("connect-src https://api.github.com https://codeload.github.com; " if path == ROOT / "apps" / "migration.html" else "connect-src 'self'; ") +
                 "media-src 'self' https://github.com https://*.githubusercontent.com; "
                 "base-uri 'none'; form-action 'none'")
