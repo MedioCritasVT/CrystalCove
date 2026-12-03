@@ -286,11 +286,11 @@ class PortalSmokeTest(unittest.TestCase):
     def test_migration_utility_is_served(self):
         status, html = self.get("/apps/migration")
         self.assertEqual(status, 200)
-        self.assertIn(b"Migration Utility", html)
-        self.assertIn(b"Download backup ZIP", html)
+        self.assertIn("Migration Utility", html)
+        self.assertIn("Download backup ZIP", html)
         status, page = self.get("/")
         self.assertEqual(status, 200)
-        self.assertIn(b'href="/apps/migration"', page)
+        self.assertIn('href="/apps/migration"', page)
 
     def test_download_page_and_palettes(self):
         status, html = self.get("/downloads")
