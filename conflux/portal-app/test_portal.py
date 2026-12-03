@@ -283,6 +283,15 @@ class PortalSmokeTest(unittest.TestCase):
                 urlopen(request, timeout=3)
             self.assertEqual(error.exception.code, 403)
 
+    def test_migration_utility_is_served(self):
+        status, html = self.get("/apps/migration")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Migration Utility", html)
+        self.assertIn(b"Download backup ZIP", html)
+        status, page = self.get("/")
+        self.assertEqual(status, 200)
+        self.assertIn(b'href="/apps/migration"', page)
+
     def test_download_page_and_palettes(self):
         status, html = self.get("/downloads")
         self.assertEqual(status, 200)
