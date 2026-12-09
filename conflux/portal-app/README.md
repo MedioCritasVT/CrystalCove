@@ -268,9 +268,17 @@ From a different device signed in as that Tailscale account, open the host’s
 private HTTPS Portal address. Use **Updates & Setup → Check for Updates →
 Update → Relaunch**. The checked official GitHub update runs on the host.
 This grants no access to installs, system updates, or other local controls.
-Tagged client devices do not send a user identity and cannot update Portal.
-The server rejects other users and public routes. Disable the option in the
-host’s local Portal to revoke remote updates.
+Tagged clients do not send an account identity. To update from one, open
+**Manage approval for another browser → Create approval code** on the host's
+local Portal or from a signed-in owner browser after **Check for Updates**.
+On the tagged client, open this Portal's private HTTPS address and go to
+**Updates & Setup → Pair this browser**. Paste the code and click **Approve
+this browser**. The one-use code expires in 10 minutes. A browser approval
+survives Portal relaunches; it does not authorize installers or other host
+actions. Pairing another browser replaces the previous one, and the local
+host or signed-in owner can revoke the approval. No device tag, OAuth app,
+or API key needs to change. The host must already be running a version
+with browser pairing before a tagged client can pair.
 
 ## Start playing
 

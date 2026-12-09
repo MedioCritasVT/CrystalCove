@@ -902,6 +902,24 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
   <p id="updates-details" class="theme-note">Your local notes and other uncommitted work are never reset, stashed, or deleted. Git will refuse any update that would overwrite them.</p>
   <p class="theme-note">If you're previewing a development branch, Update can safely switch to main first. If Git cannot switch without affecting your edits, it stops and tells you why.</p>
 </div>
+<details class="download-panel" id="tailscale-pair-browser" hidden>
+  <summary>Pair this browser</summary>
+  <p>Paste a one-time code from <strong>Create approval code</strong> on the host or a signed-in owner browser. No account email is required here. A paired browser can update Portal only.</p>
+  <label for="tailscale-pair-code">Approval code</label>
+  <input id="tailscale-pair-code" type="password" maxlength="32" autocomplete="one-time-code" spellcheck="false">
+  <button type="button" class="action" id="tailscale-pair-apply">Approve this browser</button>
+  <p id="tailscale-pair-status" class="status-line" role="status"></p>
+</details>
+<details class="download-panel" id="tailscale-pair-issuer" hidden>
+  <summary>Manage approval for another browser</summary>
+  <p>Create a one-time code to approve Portal updates in a browser on your private Tailscale network. It expires in 10 minutes; approving a new browser replaces the previous one.</p>
+  <div class="row-actions">
+    <button type="button" class="action" id="tailscale-pair-create">Create approval code</button>
+    <button type="button" class="action secondary" id="tailscale-pair-revoke">Revoke paired browser</button>
+  </div>
+  <p id="tailscale-pair-issuer-status" class="status-line" role="status"></p>
+  <input id="tailscale-pair-output" type="text" aria-label="Copy this one-time approval code" readonly hidden>
+</details>
 <details class="download-panel" id="tailscale-update-setup" hidden>
   <summary>Allow Portal updates from Tailscale</summary>
   <p>Set this once on the computer hosting Portal. The chosen account can check, update and relaunch this Portal from its private Tailscale address. This never updates the operating system or installed media apps. No OAuth client or API key is needed.</p>

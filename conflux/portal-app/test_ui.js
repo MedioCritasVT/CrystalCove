@@ -427,21 +427,32 @@ async function verifyRemoteUpdater() {
     "updates-check", "updates-apply", "updates-relaunch", "updates-status",
     "updates-details", "desktop-install", "desktop-status", "desktop-export",
     "tailscale-update-setup", "tailscale-update-login", "tailscale-update-save",
-    "tailscale-update-disable", "tailscale-update-status"
+    "tailscale-update-disable", "tailscale-update-status",
+    "tailscale-pair-browser", "tailscale-pair-issuer", "tailscale-pair-code",
+    "tailscale-pair-apply", "tailscale-pair-status", "tailscale-pair-create",
+    "tailscale-pair-revoke", "tailscale-pair-output", "tailscale-pair-issuer-status"
   ].map(id => [id, new Element("div", id)]));
   elements["tailscale-update-setup"].hidden = true;
   const paths = [];
-  let futureToken = false, reloaded = false;
+  let paired = false, futureToken = false, reloaded = false;
   const consumed = [];
   vm.runInNewContext(script, {
-    document:{querySelector: selector => elements[selector.slice(1)]},
-    window:{location:{hostname:"portal.example.ts.net",reload:() => { reloaded = true; }}},
+    document:{querySelector: selector => elements[selector.slice(1)],
+      getElementById: id => elements[id]},
+    window:{location:{hostname:"portal.example.ts.net",protocol:"https:",reload:() => { reloaded = true; }}},
     setTimeout: cb => cb(),
     post:() => { throw Error("Remote must not use local privileges"); },
     fetch:async (url, opts) => {
       paths.push(url);
       let body;
-      if (url === "/api/updates/session") body = {update_token: futureToken ? "new" : "old"};
+      if (url === "/api/updates/session") {
+        if (!paired) return {ok:false, json:async() => ({pairing:true, error:"Pair this browser"})};
+        body = {update_token: futureToken ? "new" : "old"};
+      } else if (url === "/api/updates/pair") {
+        assert.deepEqual(JSON.parse(opts.body), {code:"owner-code"});
+        body = {paired:true};
+        paired = true;
+      }
       else {
         assert.equal(opts.headers["X-Conflux-Update-Token"], "old");
         assert(!opts.headers["X-Conflux-Token"]);
@@ -455,6 +466,12 @@ async function verifyRemoteUpdater() {
   });
   assert.equal(elements["tailscale-update-setup"].hidden,true);
   assert.equal(paths.length,0,"No remote update request on startup");
+  await elements["updates-check"].click();
+  assert(elements["tailscale-pair-browser"].open, "The denied check must open the pairing section");
+  assert(elements["updates-status"].textContent.includes("Pair this browser"));
+  elements["tailscale-pair-code"].value = "owner-code";
+  await elements["tailscale-pair-apply"].click();
+  assert(elements["updates-status"].textContent.includes("Browser approved"));
   await elements["updates-check"].click();
   assert(!elements["updates-apply"].disabled);
   await elements["updates-apply"].click();

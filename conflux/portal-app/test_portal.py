@@ -580,7 +580,7 @@ class PortalSmokeTest(unittest.TestCase):
             self.assertTrue(self.post("/api/updates/owner", {"login": user})[1]["enabled"])
             self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
             self.assertEqual(json.loads(self.get("/api/updates/session")[1]), {"login": user})
-            self.assertEqual(set(request("/api/updates/session")), {"update_token"})
+            self.assertEqual(set(request("/api/updates/session")), {"update_token", "can_pair"})
             token = request("/api/updates/session")["update_token"]
             write = dict(identity, Origin="https://" + host, **{"X-Conflux-Update-Token":token})
             self.assertTrue(request("/api/updates/check", write, send=True)["can_apply"])
@@ -611,6 +611,69 @@ class PortalSmokeTest(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:
                 request("/api/updates/check", write, send=True)
             self.assertEqual(error.exception.code, 403)
+            check.assert_called_once_with()
+
+    def test_tagged_client_pairs_once_without_account_email(self):
+        from http.cookies import SimpleCookie
+        path = Path(self.tmp.name) / "paired-browser.json"
+        owner_path = Path(self.tmp.name) / "update-owner.json"
+        pairing = portal.update_pairing.BrowserPairing(path)
+        host = "portal.example.ts.net"
+        origin = "https://" + host
+        tagged = {"Host": host, "Origin": origin}
+        owner = {**tagged, "Tailscale-User-Login": "owner@example.com"}
+
+        def call(api, *, headers=tagged, body=None):
+            req = Request(self.base + "/api/updates/" + api,
+                          data=None if body is None else json.dumps(body).encode(),
+                          headers={"Content-Type": "application/json", **headers})
+            with urlopen(req, timeout=3) as response:
+                return json.load(response), response.headers
+
+        def denied(api, **kwargs):
+            with self.assertRaises(HTTPError) as error:
+                call(api, **kwargs)
+            self.assertEqual(error.exception.code, 403)
+
+        with mock.patch.object(portal, "UPDATE_PAIRING", pairing), \
+                mock.patch.object(portal, "UPDATE_OWNER", owner_path), \
+                mock.patch.object(portal.tailscale_media, "private_portal_route", return_value=True) as private, \
+                mock.patch.object(portal.UPDATES, "check", return_value={"can_apply": True}) as check:
+            denied("session")
+            denied("pair/code", body={})
+            code = self.post("/api/updates/pair/code", {})[1]["code"]
+            denied("pair", headers={**tagged, "Origin":"https://elsewhere.example.com"}, body={"code":code})
+            private.return_value = False
+            denied("pair", body={"code": code})
+            private.return_value = True
+            result, headers = call("pair", body={"code": code})
+            self.assertEqual(result, {"paired": True})
+            cookie = headers["Set-Cookie"]
+            self.assertIn("Secure; HttpOnly; SameSite=Strict", cookie)
+            parsed = SimpleCookie(cookie)
+            key = portal.update_pairing.COOKIE
+            approved = {**tagged, "Cookie": key + "=" + parsed[key].value}
+            self.assertNotIn(parsed[key].value, path.read_text())
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            denied("pair", body={"code": code})
+            denied("session", headers={**approved, "Host": "other.example.ts.net"})
+            token = call("session", headers=approved)[0]["update_token"]
+            authorized = {**approved, "X-Conflux-Update-Token": token}
+            self.assertTrue(call("check", headers=authorized, body={})[0]["can_apply"])
+            denied("pair/code", headers=authorized, body={})
+            denied("owner", headers=authorized, body={"login": "other@example.com"})
+            private.return_value = False
+            denied("check", headers=authorized, body={})
+            private.return_value = True
+            with mock.patch.object(portal, "UPDATE_SECRET", b"new-process"):
+                self.assertNotEqual(call("session", headers=approved)[0]["update_token"], token)
+            self.post("/api/updates/owner", {"login":"owner@example.com"})
+            owner_token = call("session", headers=owner)[0]["update_token"]
+            other_code = call("pair/code", headers={**owner, "X-Conflux-Update-Token": owner_token}, body={})[0]["code"]
+            self.assertEqual(len(other_code), 32)
+            self.post("/api/updates/pair/revoke", {})
+            denied("session", headers=approved)
+            denied("pair", body={"code": other_code})
             check.assert_called_once_with()
 
     def test_service_mirror_script_is_served_and_port_map_visible(self):

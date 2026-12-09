@@ -12,11 +12,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import game_locator
+import update_pairing
 import discovery_index
 import sqlite3
 import music_library
@@ -106,6 +108,7 @@ CONFIG = Path.home() / ".config" / "conflux-portal" / "apps.json"
 TOKEN = secrets.token_urlsafe(24)
 UPDATE_SECRET = secrets.token_bytes(32)
 UPDATE_OWNER = CONFIG.with_name("tailscale-updates.json")
+UPDATE_PAIRING = update_pairing.BrowserPairing(CONFIG.with_name("paired-update-browser.json"))
 UPDATE_ROUTES = {"/api/updates/check", "/api/updates/apply", "/api/updates/relaunch"}
 HOST = "127.0.0.1"
 UPDATES = UpdateManager(ROOT.parents[1])
@@ -264,11 +267,13 @@ def choose_mirror_media_folder():
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, payload):
+    def respond(self, status, payload, *, cookie=None):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -542,8 +547,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, {"login": self.update_owner() or ""})
             token = self.remote_update_token()
             if not token:
-                return self.respond(403, {"error": "Portal updates over Tailscale are available only to the login enabled on the host."})
-            return self.respond(200, {"update_token": token})
+                return self.respond(403, {"error": "This browser is not approved for updates. Use Pair this browser below.",
+                                          "pairing": True})
+            session = {"update_token": token}
+            if self.tailscale_owner():
+                session["can_pair"] = True
+            return self.respond(200, session)
         if route == "/api/status":
             if not self.is_local_update_client():
                 return self.respond(403, {"error": "Local Portal only."})
@@ -595,30 +604,79 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(409, {"error": "Couldn't save the Portal updater setting."})
         return self.respond(200, {"enabled": bool(login)})
 
-    def remote_update_token(self):
-        hosts = self.headers.get_all("Host") or []
+    def tailscale_owner(self):
         logins = self.headers.get_all("Tailscale-User-Login") or []
-        if (self.client_address[0] != HOST or not tailscale_media
-                or len(hosts) != 1 or len(logins) != 1
+        login = self.update_owner() if len(logins) == 1 else None
+        return login if login and logins[0].lower() == login else None
+
+    def private_update_host(self):
+        hosts = self.headers.get_all("Host") or []
+        if (self.client_address[0] != HOST or not tailscale_media or len(hosts) != 1
                 or not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::[0-9]{1,5})?", hosts[0])):
             return None
-        login = self.update_owner()
-        if not login or logins[0].lower() != login:
+        return hosts[0] if tailscale_media.private_portal_route(self.server.server_port, hosts[0]) else None
+
+    def browser_update_cookie(self):
+        cookies = self.headers.get_all("Cookie") or []
+        try:
+            item = SimpleCookie("; ".join(cookies)).get(update_pairing.COOKIE)
+            return item.value if item else None
+        except CookieError:
             return None
-        if not tailscale_media.private_portal_route(self.server.server_port, hosts[0]):
+
+    def remote_update_token(self, *, owner_only=False):
+        login = self.tailscale_owner()
+        host = self.headers.get("Host", "")
+        if login:
+            principal = "owner:" + login
+        else:
+            cookie = self.browser_update_cookie()
+            if owner_only or not UPDATE_PAIRING.verify(cookie, host):
+                return None
+            principal = "paired:" + cookie
+        if not self.private_update_host():
             return None
-        # This token is restricted to the update operations, origin, and Serve
-        # identity. It cannot be used for any other local Portal action.
-        value = (hosts[0] + "\n" + login).encode("utf-8")
+        # Keep updater authorization separate from all other local Portal actions.
+        value = (host + "\n" + principal).encode("utf-8")
         return hmac.new(UPDATE_SECRET, value, "sha256").hexdigest()
 
-    def remote_update_authorized(self):
+    def remote_update_authorized(self, *, owner_only=False):
         supplied = self.headers.get_all("X-Conflux-Update-Token") or []
         if (len(supplied) != 1 or not re.fullmatch(r"[a-f0-9]{64}", supplied[0])
                 or self.headers.get_all("Origin") != ["https://" + self.headers.get("Host", "")]):
             return False
-        expected = self.remote_update_token()
+        expected = self.remote_update_token(owner_only=owner_only)
         return expected is not None and hmac.compare_digest(supplied[0], expected)
+
+    def update_browser_pairing(self, route):
+        if route == "/api/updates/pair":
+            host = self.private_update_host()
+            if not host or self.headers.get_all("Origin") != ["https://" + host]:
+                return self.respond(403, {"error": "Pair through the host's private Tailscale Portal."})
+            body = self.read_json()
+            if body is None:
+                return self.respond(400, {"error": "Enter the approval code."})
+            try:
+                cookie = UPDATE_PAIRING.redeem(body.get("code"), host)
+            except OSError:
+                return self.respond(409, {"error": "Could not save the browser approval."})
+            if not cookie:
+                return self.respond(403, {"error": "That code is incorrect, expired, or already used."})
+            return self.respond(200, {"paired": True}, cookie=(
+                f"{update_pairing.COOKIE}={cookie}; Max-Age={update_pairing.COOKIE_AGE}; "
+                "Path=/; Secure; HttpOnly; SameSite=Strict"))
+        if not ((self.is_local_update_client() and self.authorized())
+                or self.remote_update_authorized(owner_only=True)):
+            return self.respond(403, {"error": "Create or revoke a code from the host or a signed-in owner browser."})
+        if self.read_json() != {}:
+            return self.respond(400, {"error": "Expected an empty request."})
+        if route == "/api/updates/pair/code":
+            return self.respond(200, {"code": UPDATE_PAIRING.issue()})
+        try:
+            UPDATE_PAIRING.revoke()
+        except OSError:
+            return self.respond(409, {"error": "Could not revoke the browser approval."})
+        return self.respond(200, {"revoked": True})
 
     def authorized(self):
         origin = self.headers.get("Origin", "")
@@ -731,6 +789,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = urlsplit(self.path).path
+        if route in {"/api/updates/pair", "/api/updates/pair/code", "/api/updates/pair/revoke"}:
+            return self.update_browser_pairing(route)
         if route.startswith("/api/discovery/"):
             return self.discovery_request(route)
         if route not in ("/api/music/install", "/api/music/install-public", "/api/launch", "/api/game/browse",
