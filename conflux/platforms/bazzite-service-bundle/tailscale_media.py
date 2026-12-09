@@ -65,6 +65,36 @@ def _host():
     return suffix
 
 
+def portal_directory_url(port):
+    """Find an existing private directory on the same Serve route as Portal."""
+    try:
+        suffix = _host()
+        config = _json("serve", "status", "--json") or {}
+        private = config.get("Services") or {}
+        public = config.get("AllowFunnel") or {}
+        root = f"http://127.0.0.1:{port}"
+        for service in [*private.values(), config]:
+            for socket_name, web in (service.get("Web") or {}).items():
+                hostname, sep, socket_port = socket_name.rpartition(":")
+                if (not sep or not socket_port.isdecimal() or not 1 <= int(socket_port) <= 65535
+                        or not hostname.endswith("." + suffix)
+                        or not re.fullmatch(r"[a-z0-9-]+\." + re.escape(suffix), hostname)
+                        or public.get(socket_name) or (service.get("AllowFunnel") or {}).get(socket_name)
+                        or (service.get("TCP") or {}).get(socket_port, {}).get("HTTPS") is not True):
+                    continue
+                handlers = web.get("Handlers") or {}
+                if (handlers.get("/", {}).get("Proxy") in (root, root + "/")
+                        and any(isinstance(handlers.get(path), dict) and
+                                (handlers[path].get("Path") or handlers[path].get("Proxy"))
+                                for path in ("/media-services", "/media-services/"))):
+                    path = "/media-services" if handlers.get("/media-services") else "/media-services/"
+                    authority = hostname if socket_port == "443" else socket_name
+                    return "https://" + authority + path
+    except (RuntimeError, AttributeError, TypeError, ValueError):
+        pass
+    return None
+
+
 def _mapping(service, hostname, target):
     raw = _json("serve", "status", "--json")
     if raw is None:  # An empty ServeConfig can be JSON null.

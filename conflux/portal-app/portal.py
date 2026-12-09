@@ -437,6 +437,13 @@ class Handler(BaseHTTPRequestHandler):
         if route in ("/apps/atelier", "/apps/ledger"):
             file = "atelier.html" if route == "/apps/atelier" else "ledger.html"
             return self.serve_file(ROOT / "apps" / file, "text/html; charset=utf-8")
+        if route == "/api/services/directory":
+            if (self.client_address[0] != "127.0.0.1" or
+                    self.headers.get("Host") != "127.0.0.1:" + str(self.server.server_port) or
+                    "Tailscale-User-Login" in self.headers or "X-Forwarded-Host" in self.headers):
+                return self.respond(403, {"error": "Read the directory configuration on this computer."})
+            url = tailscale_media.portal_directory_url(self.server.server_port) if tailscale_media else None
+            return self.respond(200, {"url": url})
         if route == "/service-setup.js":
             return self.serve_file(ROOT / "service_setup.js",
                                    "text/javascript; charset=utf-8")
