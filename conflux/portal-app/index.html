@@ -902,6 +902,17 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
   <p id="updates-details" class="theme-note">Your local notes and other uncommitted work are never reset, stashed, or deleted. Git will refuse any update that would overwrite them.</p>
   <p class="theme-note">If you're previewing a development branch, Update can safely switch to main first. If Git cannot switch without affecting your edits, it stops and tells you why.</p>
 </div>
+<details class="download-panel" id="tailscale-update-setup" hidden>
+  <summary>Allow Portal updates from Tailscale</summary>
+  <p>Set this once on the computer hosting Portal. The chosen account can check, update and relaunch this Portal from its private Tailscale address. This never updates the operating system or installed media apps. No OAuth client or API key is needed.</p>
+  <label for="tailscale-update-login">Your Tailscale account email</label>
+  <input id="tailscale-update-login" type="email" maxlength="254" autocomplete="off">
+  <div class="row-actions">
+    <button type="button" class="action" id="tailscale-update-save">Enable Tailscale updates</button>
+    <button type="button" class="action secondary" id="tailscale-update-disable">Turn off</button>
+  </div>
+  <p id="tailscale-update-status" class="status-line" role="status"></p>
+</details>
 <section class="download-panel" id="development-setup" aria-labelledby="development-setup-title">
 <h3 id="development-setup-title">Development connections &amp; personal workspace</h3>
 <p>Genuine ChatGPT, Codex Cloud, your own GitHub fork and optional harness connections. These tools open on their own websites. The Codex panel is a separate embedded local coding session, so nothing here is a duplicate chat interface.</p>

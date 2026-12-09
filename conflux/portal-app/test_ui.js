@@ -86,6 +86,8 @@ for (const id of ["node-list", "app-list", "game-feedback", "game-results",
                   "development-setup", "bridge-repository", "bridge-handoff",
                   "codex-transcript", "codex-message", "codex-start", "codex-edits",
                   "updates-status", "updates-details", "portal-source-path", "desktop-install", "desktop-export", "desktop-status",
+                  "tailscale-update-setup", "tailscale-update-login", "tailscale-update-save",
+                  "tailscale-update-disable", "tailscale-update-status",
                   ...roomIds.map(id => "room-companion-" + id)]) {
   assert(html.includes('id="' + id + '"'), "missing control " + id);
 }
@@ -202,6 +204,8 @@ const named = Object.fromEntries(
                    "home-game-action", "home-game-status",
                   "updates-check", "updates-apply", "updates-relaunch",
                   "updates-status", "updates-details", "portal-source-path", "desktop-install", "desktop-export", "desktop-status",
+                  "tailscale-update-setup", "tailscale-update-login", "tailscale-update-save",
+                  "tailscale-update-disable", "tailscale-update-status",
                   ...roomIds.map(id => "room-companion-" + id)])
         .map(id => [id, new Element("div", id)])
 );
@@ -415,3 +419,49 @@ async function verifyMediaEntries() {
   console.log("Media Services checks: all five direct links on both views, graceful missing links, no remote localhost");
 }
 verifyMediaEntries().catch(err => {console.error(err);process.exitCode=1;});
+
+async function verifyRemoteUpdater() {
+  const script = source.slice(source.indexOf("// Updates are opt-in:"),
+                              source.indexOf("// A direct visit to /downloads"));
+  const elements = Object.fromEntries([
+    "updates-check", "updates-apply", "updates-relaunch", "updates-status",
+    "updates-details", "desktop-install", "desktop-status", "desktop-export",
+    "tailscale-update-setup", "tailscale-update-login", "tailscale-update-save",
+    "tailscale-update-disable", "tailscale-update-status"
+  ].map(id => [id, new Element("div", id)]));
+  elements["tailscale-update-setup"].hidden = true;
+  const paths = [];
+  let futureToken = false, reloaded = false;
+  const consumed = [];
+  vm.runInNewContext(script, {
+    document:{querySelector: selector => elements[selector.slice(1)]},
+    window:{location:{hostname:"portal.example.ts.net",reload:() => { reloaded = true; }}},
+    setTimeout: cb => cb(),
+    post:() => { throw Error("Remote must not use local privileges"); },
+    fetch:async (url, opts) => {
+      paths.push(url);
+      let body;
+      if (url === "/api/updates/session") body = {update_token: futureToken ? "new" : "old"};
+      else {
+        assert.equal(opts.headers["X-Conflux-Update-Token"], "old");
+        assert(!opts.headers["X-Conflux-Token"]);
+        consumed.push(url);
+        if (url.endsWith("/check")) body = {can_apply:true, detail:"Ready"};
+        if (url.endsWith("/apply")) body = {relaunch:true, detail:"Applied"};
+        if (url.endsWith("/relaunch")) { futureToken = true; body = {relaunching:true}; }
+      }
+      return {ok:true,json:async () => body};
+    }
+  });
+  assert.equal(elements["tailscale-update-setup"].hidden,true);
+  assert.equal(paths.length,0,"No remote update request on startup");
+  await elements["updates-check"].click();
+  assert(!elements["updates-apply"].disabled);
+  await elements["updates-apply"].click();
+  assert(!elements["updates-relaunch"].disabled);
+  await elements["updates-relaunch"].click();
+  assert(reloaded,"Relaunch must reload the current Tailscale origin");
+  assert.deepEqual(consumed, ["/api/updates/check","/api/updates/apply","/api/updates/relaunch"]);
+  console.log("Remote updater UI: one scoped session, check/apply/relaunch from client");
+}
+verifyRemoteUpdater().catch(err => {console.error(err); process.exitCode=1;});

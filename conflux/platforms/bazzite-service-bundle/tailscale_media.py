@@ -65,33 +65,46 @@ def _host(*, require_tag=True):
     return suffix
 
 
+def _portal_routes(port, portal_host):
+    config = _json("serve", "status", "--json") or {}
+    if not (config.get("Web") or config.get("Services")):
+        return [], []
+    suffix = _host(require_tag=False)
+    public = config.get("AllowFunnel") or {}
+    routes = []
+    # Use device HTTPS routes first. A named registration may still be pending.
+    for service in [config, *(config.get("Services") or {}).values()]:
+        for socket_name, web in sorted((service.get("Web") or {}).items()):
+            hostname, sep, tls_port = socket_name.rpartition(":")
+            if (not sep or not re.fullmatch(r"[0-9]{1,5}", tls_port)
+                    or not 1 <= int(tls_port) <= 65535
+                    or not re.fullmatch(r"[a-z0-9-]+\." + re.escape(suffix), hostname)
+                    or public.get(socket_name) or (service.get("AllowFunnel") or {}).get(socket_name)
+                    or (service.get("TCP") or {}).get(tls_port, {}).get("HTTPS") is not True):
+                continue
+            handlers = web.get("Handlers") or {}
+            authority = hostname if tls_port == "443" else socket_name
+            routes.append((authority, socket_name, handlers))
+    root = f"http://127.0.0.1:{port}"
+    portals = [(authority, handlers) for authority, socket_name, handlers in routes
+               if handlers.get("/", {}).get("Proxy") in (root, root + "/")
+               and (portal_host is None or portal_host in (authority, socket_name))]
+    return routes, portals
+
+
+def private_portal_route(port, host):
+    """Trust only this checkout's exact private Serve HTTPS origin, never Funnel."""
+    try:
+        return bool(_portal_routes(port, host)[1])
+    except (RuntimeError, AttributeError, TypeError, ValueError):
+        return False
+
+
 def portal_media_links(port, portal_host=None):
     """Read fixed app links from private HTTPS routes owned by this Serve host."""
     empty = {"url": None, "apps": {}}
     try:
-        config = _json("serve", "status", "--json") or {}
-        if not (config.get("Web") or config.get("Services")):
-            return empty
-        suffix = _host(require_tag=False)
-        public = config.get("AllowFunnel") or {}
-        routes = []
-        # Use device HTTPS routes first. A named registration may still be pending.
-        for service in [config, *(config.get("Services") or {}).values()]:
-            for socket_name, web in sorted((service.get("Web") or {}).items()):
-                hostname, sep, tls_port = socket_name.rpartition(":")
-                if (not sep or not re.fullmatch(r"[0-9]{1,5}", tls_port)
-                        or not 1 <= int(tls_port) <= 65535
-                        or not re.fullmatch(r"[a-z0-9-]+\." + re.escape(suffix), hostname)
-                        or public.get(socket_name) or (service.get("AllowFunnel") or {}).get(socket_name)
-                        or (service.get("TCP") or {}).get(tls_port, {}).get("HTTPS") is not True):
-                    continue
-                handlers = web.get("Handlers") or {}
-                authority = hostname if tls_port == "443" else socket_name
-                routes.append((authority, socket_name, handlers))
-        root = f"http://127.0.0.1:{port}"
-        portals = [(authority, handlers) for authority, socket_name, handlers in routes
-                   if handlers.get("/", {}).get("Proxy") in (root, root + "/")
-                   and (portal_host is None or portal_host in (authority, socket_name))]
+        routes, portals = _portal_routes(port, portal_host)
         if portal_host is not None and not portals:
             return empty
 
