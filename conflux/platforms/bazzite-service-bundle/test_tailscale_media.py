@@ -119,3 +119,39 @@ class PortalDirectoryTests(unittest.TestCase):
             del config["AllowFunnel"]
             del entry["Web"][socket]["Handlers"]["/media-services"]
             self.assertIsNone(tailscale_media.portal_directory_url(8765))
+
+
+    def test_same_media_links_for_local_portal_and_its_private_origin(self):
+        from unittest.mock import patch
+        import tailscale_media
+
+        def route(config, host, port, target, tls=True):
+            socket = f"{host}:{port}"
+            config.setdefault("TCP", {})[str(port)] = {"HTTPS": tls}
+            config.setdefault("Web", {})[socket] = {"Handlers": {
+                "/": {"Proxy": target}
+            }}
+
+        device = "media.example.ts.net"
+        portal = "portal.example.ts.net"
+        config = {"Services": {"svc:portal": {}, "svc:conflux-jellyfin": {}}}
+        route(config["Services"]["svc:portal"], portal, 443, "http://127.0.0.1:8765")
+        route(config["Services"]["svc:conflux-jellyfin"], "named.example.ts.net",
+              443, "http://127.0.0.1:8096")
+        expected = {}
+        for app, port in tailscale_media.APPS.items():
+            route(config, device, port, f"http://127.0.0.1:{port}")
+            expected[app] = f"https://{device}:{port}/"
+        route(config, device, 9998, "http://127.0.0.1:8096", tls=False)
+        route(config, "public.example.ts.net", 9999, "http://127.0.0.1:8096")
+        config["AllowFunnel"] = {"public.example.ts.net:9999": True}
+        route(config, "not-our-tailnet.other.ts.net", 8000, "http://127.0.0.1:8096")
+        with patch.object(tailscale_media, "_host", return_value="example.ts.net"), \
+                patch.object(tailscale_media, "_json", return_value=config):
+            self.assertEqual(tailscale_media.portal_media_links(8765)["apps"], expected)
+            self.assertEqual(tailscale_media.portal_media_links(8765, portal)["apps"], expected)
+            self.assertEqual(tailscale_media.portal_media_links(8765, "unknown.example.ts.net")["apps"], {})
+            self.assertEqual(tailscale_media.portal_media_links(8766, portal)["apps"], {})
+            del config["Services"]["svc:conflux-jellyfin"]
+            config["AllowFunnel"][f"{device}:8096"] = True
+            self.assertNotIn("jellyfin", tailscale_media.portal_media_links(8765, portal)["apps"])

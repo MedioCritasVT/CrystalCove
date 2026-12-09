@@ -407,6 +407,65 @@ const updatesApply = document.querySelector("#updates-apply");
 const updatesRelaunch = document.querySelector("#updates-relaunch");
 const updatesStatus = document.querySelector("#updates-status");
 const updatesDetails = document.querySelector("#updates-details");
+const localUpdates = window.location.hostname === "127.0.0.1";
+let remoteUpdateToken = "";
+async function updatePost(route) {
+  if (localUpdates) return post(route, {});
+  if (!remoteUpdateToken) {
+    const session = await fetch("/api/updates/session", {cache:"no-store", redirect:"error"});
+    const data = await session.json();
+    if (!session.ok || !data.update_token)
+      throw Error(data.error || "Remote Portal updates are not enabled for this browser.");
+    remoteUpdateToken = data.update_token;
+  }
+  const response = await fetch(route, {method:"POST", redirect:"error",
+    headers:{"Content-Type":"application/json", "X-Conflux-Update-Token":remoteUpdateToken},
+    body:"{}"
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    if (response.status === 403) remoteUpdateToken = "";
+    throw Error(data.error || "Portal update request declined.");
+  }
+  return data;
+}
+const remoteSetup = document.querySelector("#tailscale-update-setup");
+const remoteLogin = document.querySelector("#tailscale-update-login");
+const remoteSave = document.querySelector("#tailscale-update-save");
+const remoteDisable = document.querySelector("#tailscale-update-disable");
+const remoteStatus = document.querySelector("#tailscale-update-status");
+if (localUpdates && remoteSetup && remoteLogin && remoteSave && remoteDisable && remoteStatus) {
+  remoteSetup.hidden = false;
+  remoteSetup.addEventListener("toggle", async () => {
+    if (!remoteSetup.open) return;
+    try {
+      const response = await fetch("/api/updates/session", {cache:"no-store"});
+      if (!response.ok) return;
+      remoteLogin.value = (await response.json()).login || "";
+      remoteStatus.textContent = remoteLogin.value ? "Remote Portal updates are enabled for this login." : "Remote Portal updates are off.";
+    } catch {}
+  });
+  async function saveRemoteUpdateOwner(login) {
+    remoteSave.disabled = remoteDisable.disabled = true;
+    try {
+      const data = await post("/api/updates/owner", {login});
+      remoteLogin.value = data.enabled ? login : "";
+      remoteStatus.textContent = data.enabled
+        ? "Enabled. On another device, use Updates & Setup at this Portal's private Tailscale address."
+        : "Remote Portal updates are off.";
+    } catch (error) { remoteStatus.textContent = error.message; }
+    finally { remoteSave.disabled = remoteDisable.disabled = false; }
+  }
+  remoteSave.addEventListener("click", () => {
+    const login = remoteLogin.value.trim();
+    if (!login) {
+      remoteStatus.textContent = "Enter the account email shown in Tailscale.";
+      return;
+    }
+    void saveRemoteUpdateOwner(login);
+  });
+  remoteDisable.addEventListener("click", () => saveRemoteUpdateOwner(""));
+}
 const desktopInstall = document.querySelector("#desktop-install");
 const desktopStatus = document.querySelector("#desktop-status");
 const desktopExport = document.querySelector("#desktop-export");
@@ -438,7 +497,7 @@ updatesCheck.addEventListener("click", async () => {
   updateNotice("Checking the official GitHub main branch…");
   updatesDetails.textContent = "This check reads GitHub; it does not change your working files.";
   try {
-    const data = await post("/api/updates/check", {});
+    const data = await updatePost("/api/updates/check");
     const summary = "Local main " + data.local + " · Official main " +
       data.remote + " · " + data.commits + " new commit(s).";
     if (data.needs_switch) {
@@ -462,7 +521,7 @@ updatesApply.addEventListener("click", async () => {
   updatesCheck.disabled = true;
   updateNotice("Applying the checked, fast-forward-only update. Please wait…");
   try {
-    const data = await post("/api/updates/apply", {});
+    const data = await updatePost("/api/updates/apply");
     updateNotice(data.detail + (data.relaunch ? " Relaunch the Portal to finish." : ""));
     updatesDetails.textContent = "Now on official main commit " + data.commit +
       ". No reset, force, stash, clean, or rebase was run.";
@@ -479,17 +538,18 @@ updatesRelaunch.addEventListener("click", async () => {
   updatesRelaunch.disabled = true;
   updatesCheck.disabled = true;
   updateNotice("Restarting Conflux Portal…");
-  const oldToken = token;
+  const oldToken = localUpdates ? token : remoteUpdateToken;
   try {
-    await post("/api/updates/relaunch", {});
+    await updatePost("/api/updates/relaunch");
     let reconnected = false;
     for (let attempt = 0; attempt < 55; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 450));
       try {
-        const response = await fetch("/api/status", {cache:"no-store"});
+        const response = await fetch(localUpdates ? "/api/status" : "/api/updates/session", {cache:"no-store"});
         if (response.ok) {
           const data = await response.json();
-          if (data.launch_token !== oldToken) {
+          const nextToken = localUpdates ? data.launch_token : data.update_token;
+          if (nextToken && nextToken !== oldToken) {
             reconnected = true;
             break;
           }

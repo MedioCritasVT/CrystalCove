@@ -206,6 +206,16 @@ The local Portal sidebar includes **Media Mirror Setup**. On a Bazzite desktop, 
 
 **Read the full [Bazzite mirror installer/backup README](../platforms/bazzite-service-bundle/README.md) before installation.** This is source/CI-verified but not yet acceptance-tested on a live Bazzite host. Service management is available only when browsing the desktop's `http://127.0.0.1:8765`; remote Tailscale Portal views cannot invoke the installer. Updating the Portal code does not update container images or operating-system packages.
 
+### Open the same media apps on the host or over Tailscale
+
+**Media Services** displays Jellyfin, Kavita, Navidrome, Immich, and SearXNG
+in the same order in the local and Tailscale views. The buttons use existing
+private HTTPS Serve routes for those apps, preferring direct device routes to
+named routes. The Portal does not create routes or assume a named route is
+approved. Unconfigured buttons have no link; the host-only fallback can still
+open apps locally. Private link discovery does not change installation,
+storage, login, or Tailscale administration controls.
+
 ## Updating existing Bazzite media mounts without reinstalling
 
 After `Updates & Setup → Check for Updates → Update → Relaunch`, the **Media Mirror Setup** room also offers **Use an external drive — update existing services**. This is a separate opt-in step for users who have already installed the Jellyfin, Kavita or Navidrome Quadlets.
@@ -243,6 +253,24 @@ No step silently resets, stashes, cleans, rebases or forces your local working t
 The updater requires a real Git checkout with a `main` branch and a verified `origin` pointing to `MedioCritasVT/CrystalCove` on GitHub (standard SSH and HTTPS forms are accepted). ZIP-only installations cannot self-update this way yet. The update fetch uses GitHub's public HTTPS address even if your normal Git remote uses SSH, avoiding noninteractive passphrase prompts. Git and a reachable GitHub connection are required.
 
 For troubleshooting, **Updates & Setup** now shows the absolute path of the Portal checkout actually serving this browser tab. If you see the old ZIP folder, close that Portal process (Ctrl+C in the terminal where it was started), start `python3 portal.py` from your updated **Git clone's** `conflux/portal-app` folder, and refresh the browser with **Ctrl+Shift+R**. Do not force-close the browser or erase browser storage. Desktop-launched processes log to `~/.local/state/conflux-portal/portal.log`. Browser-local Atelier/Ledger data stays bound to `http://127.0.0.1:8765` for the same browser profile; keep backups.
+
+### Update a headless Portal over Tailscale
+
+Install a version with this feature on the host once. With Portal already
+served privately by Tailscale Serve, open the host’s local Portal at
+`http://127.0.0.1:8765`. In **Updates & Setup → Allow Portal updates from
+Tailscale**, enter your Tailscale account email and click **Enable Tailscale
+updates**. No separate Tailscale API credentials are needed. Keep Portal
+bound to localhost behind Serve directly; do not use Funnel or any other
+proxy that forwards untrusted identity headers.
+
+From a different device signed in as that Tailscale account, open the host’s
+private HTTPS Portal address. Use **Updates & Setup → Check for Updates →
+Update → Relaunch**. The checked official GitHub update runs on the host.
+This grants no access to installs, system updates, or other local controls.
+Tagged client devices do not send a user identity and cannot update Portal.
+The server rejects other users and public routes. Disable the option in the
+host’s local Portal to revoke remote updates.
 
 ## Start playing
 

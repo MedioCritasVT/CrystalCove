@@ -48,6 +48,8 @@ h4{font-size:1.1rem;margin:14px 0 8px}
 .action:hover{filter:brightness(1.1)}.action.secondary{background:transparent;color:var(--ink);border-color:var(--echo)}
 .action:disabled{opacity:.43;cursor:not-allowed;filter:none}
 .row-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#media-service-directory a[aria-disabled="true"]{opacity:.5;cursor:not-allowed;pointer-events:none}
+#media-service-private-link:not([hidden]){margin-inline-end:1rem}
 .pill{font-size:.81rem;color:var(--accent);border:1px solid var(--accent);padding:3px 10px;border-radius:40px;display:inline-block}
 .download-panel,.finder{border:1px solid color-mix(in srgb,var(--echo) 55%,#415267);background:color-mix(in srgb,var(--accent) 3%,#1b2533);padding:24px;border-radius:17px;margin:22px 0}
 .download-panel ul{padding-left:1.4rem;color:var(--muted)}.download-panel li{margin:8px 0}
@@ -628,11 +630,18 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
   <div class="room-hero"><div class="room-words"><div class="eyebrow">Bazzite and CachyOS · Private media mirror</div><h2>Media Services</h2><p class="lead">Open the apps already running on your media host, or set up new services below.</p></div><aside class="room-companions" id="room-companion-service-setup" data-room="service-setup" aria-label="Node companions for service setup"></aside></div>
   <div class="download-panel" id="media-service-directory">
     <h3>Open your services</h3>
-    <div id="media-service-remote" hidden>
-      <p id="media-service-directory-status" role="status">Remote links require private Tailscale access.</p>
-      <a class="action" id="media-service-private-link" href="/media-services" hidden>Open private Tailscale media links</a>
-      <a class="action secondary" href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a>
+    <p id="media-service-directory-status" role="status">Looking for private service links…</p>
+    <div class="row-actions" aria-label="Open a media service">
+        <a class="action secondary" id="media-open-jellyfin" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Jellyfin</a>
+        <a class="action secondary" id="media-open-kavita" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Kavita</a>
+        <a class="action secondary" id="media-open-navidrome" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Navidrome</a>
+        <a class="action secondary" id="media-open-immich" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">Immich</a>
+        <a class="action secondary" id="media-open-searxng" role="link" aria-disabled="true" target="_blank" rel="noopener noreferrer">SearXNG</a>
     </div>
+    <p class="theme-note">
+      <a id="media-service-private-link" href="/media-services" hidden>View saved media links</a>
+      <a href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a>
+    </p>
     <details id="media-service-local" hidden>
       <summary>Local fallback (this computer only)</summary>
       <p>These links only open installed services on the media host itself.</p>
@@ -893,6 +902,17 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
   <p id="updates-details" class="theme-note">Your local notes and other uncommitted work are never reset, stashed, or deleted. Git will refuse any update that would overwrite them.</p>
   <p class="theme-note">If you're previewing a development branch, Update can safely switch to main first. If Git cannot switch without affecting your edits, it stops and tells you why.</p>
 </div>
+<details class="download-panel" id="tailscale-update-setup" hidden>
+  <summary>Allow Portal updates from Tailscale</summary>
+  <p>Set this once on the computer hosting Portal. The chosen account can check, update and relaunch this Portal from its private Tailscale address. This never updates the operating system or installed media apps. No OAuth client or API key is needed.</p>
+  <label for="tailscale-update-login">Your Tailscale account email</label>
+  <input id="tailscale-update-login" type="email" maxlength="254" autocomplete="off">
+  <div class="row-actions">
+    <button type="button" class="action" id="tailscale-update-save">Enable Tailscale updates</button>
+    <button type="button" class="action secondary" id="tailscale-update-disable">Turn off</button>
+  </div>
+  <p id="tailscale-update-status" class="status-line" role="status"></p>
+</details>
 <section class="download-panel" id="development-setup" aria-labelledby="development-setup-title">
 <h3 id="development-setup-title">Development connections &amp; personal workspace</h3>
 <p>Genuine ChatGPT, Codex Cloud, your own GitHub fork and optional harness connections. These tools open on their own websites. The Codex panel is a separate embedded local coding session, so nothing here is a duplicate chat interface.</p>

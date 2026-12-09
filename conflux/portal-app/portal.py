@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Conflux Portal: a Linux localhost-only launcher and project entrance."""
 import json
+import hmac
 import shutil
 import time
 import webbrowser
@@ -103,6 +104,9 @@ def discovery_on_launch():
 
 CONFIG = Path.home() / ".config" / "conflux-portal" / "apps.json"
 TOKEN = secrets.token_urlsafe(24)
+UPDATE_SECRET = secrets.token_bytes(32)
+UPDATE_OWNER = CONFIG.with_name("tailscale-updates.json")
+UPDATE_ROUTES = {"/api/updates/check", "/api/updates/apply", "/api/updates/relaunch"}
 HOST = "127.0.0.1"
 UPDATES = UpdateManager(ROOT.parents[1])
 STUDIO = ThemeStudio(ROOT.parents[1])
@@ -437,6 +441,18 @@ class Handler(BaseHTTPRequestHandler):
         if route in ("/apps/atelier", "/apps/ledger"):
             file = "atelier.html" if route == "/apps/atelier" else "ledger.html"
             return self.serve_file(ROOT / "apps" / file, "text/html; charset=utf-8")
+        if route == "/api/services/links":
+            host = self.headers.get("Host", "")
+            if self.client_address[0] != "127.0.0.1":
+                return self.respond(403, {"error": "Use Portal on its host or through its private Tailscale address."})
+            local = (host == "127.0.0.1:" + str(self.server.server_port)
+                     and "Tailscale-User-Login" not in self.headers
+                     and "X-Forwarded-Host" not in self.headers)
+            if not local and not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::[0-9]{1,5})?", host):
+                return self.respond(403, {"error": "This is not a configured private Tailscale Portal address."})
+            links = (tailscale_media.portal_media_links(self.server.server_port, None if local else host)
+                     if tailscale_media else {"url": None, "apps": {}})
+            return self.respond(200, links)
         if route == "/api/services/directory":
             if (self.client_address[0] != "127.0.0.1" or
                     self.headers.get("Host") != "127.0.0.1:" + str(self.server.server_port) or
@@ -521,8 +537,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, STUDIO.inspect_theme(slug))
             except StudioError as error:
                 return self.respond(404, {"error": str(error)[:400]})
+        if route == "/api/updates/session":
+            if self.is_local_update_client():
+                return self.respond(200, {"login": self.update_owner() or ""})
+            token = self.remote_update_token()
+            if not token:
+                return self.respond(403, {"error": "Portal updates over Tailscale are available only to the login enabled on the host."})
+            return self.respond(200, {"update_token": token})
         if route == "/api/status":
-            if self.headers.get("Host") != "127.0.0.1:" + str(self.server.server_port):
+            if not self.is_local_update_client():
                 return self.respond(403, {"error": "Local Portal only."})
             return self.respond(200, {
                 "platform": sys.platform, "mode": "local-preview",
@@ -532,6 +555,70 @@ class Handler(BaseHTTPRequestHandler):
                 "launch_token": TOKEN,
             })
         return self.respond(404, {"error": "not-found"})
+
+    def is_local_update_client(self):
+        return (self.client_address[0] == HOST
+                and self.headers.get_all("Host") == [f"{HOST}:{self.server.server_port}"]
+                and not any(x in self.headers for x in
+                            ("Tailscale-User-Login", "X-Forwarded-Host", "X-Forwarded-For")))
+
+    def update_owner(self):
+        try:
+            with UPDATE_OWNER.open(encoding="utf-8") as saved:
+                data = json.loads(saved.read(1024))
+            login = data.get("login")
+            return login if isinstance(login, str) else None
+        except (OSError, ValueError, AttributeError):
+            return None
+
+    def set_update_owner(self, login):
+        if not isinstance(login, str):
+            return self.respond(400, {"error": "Enter the login shown in Tailscale, or choose Turn off."})
+        login = login.strip().lower()
+        if login and not re.fullmatch(r"[^\s@]+@[^\s@]+", login):
+            return self.respond(400, {"error": "Enter your Tailscale account email."})
+        if len(login) > 254:
+            return self.respond(400, {"error": "That Tailscale login is too long."})
+        try:
+            if not login:
+                UPDATE_OWNER.unlink(missing_ok=True)
+            else:
+                UPDATE_OWNER.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                fd, temp = tempfile.mkstemp(dir=UPDATE_OWNER.parent, prefix=".tailscale-updates.")
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as config:
+                        json.dump({"login": login}, config, ensure_ascii=False)
+                    os.replace(temp, UPDATE_OWNER)
+                finally:
+                    Path(temp).unlink(missing_ok=True)
+        except OSError:
+            return self.respond(409, {"error": "Couldn't save the Portal updater setting."})
+        return self.respond(200, {"enabled": bool(login)})
+
+    def remote_update_token(self):
+        hosts = self.headers.get_all("Host") or []
+        logins = self.headers.get_all("Tailscale-User-Login") or []
+        if (self.client_address[0] != HOST or not tailscale_media
+                or len(hosts) != 1 or len(logins) != 1
+                or not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::[0-9]{1,5})?", hosts[0])):
+            return None
+        login = self.update_owner()
+        if not login or logins[0].lower() != login:
+            return None
+        if not tailscale_media.private_portal_route(self.server.server_port, hosts[0]):
+            return None
+        # This token is restricted to the update operations, origin, and Serve
+        # identity. It cannot be used for any other local Portal action.
+        value = (hosts[0] + "\n" + login).encode("utf-8")
+        return hmac.new(UPDATE_SECRET, value, "sha256").hexdigest()
+
+    def remote_update_authorized(self):
+        supplied = self.headers.get_all("X-Conflux-Update-Token") or []
+        if (len(supplied) != 1 or not re.fullmatch(r"[a-f0-9]{64}", supplied[0])
+                or self.headers.get_all("Origin") != ["https://" + self.headers.get("Host", "")]):
+            return False
+        expected = self.remote_update_token()
+        return expected is not None and hmac.compare_digest(supplied[0], expected)
 
     def authorized(self):
         origin = self.headers.get("Origin", "")
@@ -649,7 +736,7 @@ class Handler(BaseHTTPRequestHandler):
         if route not in ("/api/music/install", "/api/music/install-public", "/api/launch", "/api/game/browse",
                          "/api/game/find", "/api/game/register",
                          "/api/updates/check", "/api/updates/apply",
-                         "/api/updates/relaunch", "/api/desktop/install", "/api/desktop/export",
+                         "/api/updates/relaunch", "/api/updates/owner", "/api/desktop/install", "/api/desktop/export",
                          "/api/services/check", "/api/services/install",
                          "/api/services/addon/check", "/api/services/addon/install",
                          "/api/services/tailscale/check", "/api/services/tailscale/register",
@@ -665,7 +752,8 @@ class Handler(BaseHTTPRequestHandler):
                          "/api/codex/new", "/api/codex/edits", "/api/codex/approval",
                          "/api/codex/interrupt", "/api/codex/stop"):
             return self.respond(404, {"error": "not-found"})
-        if not self.authorized():
+        if not (self.authorized() or
+                (route in UPDATE_ROUTES and self.remote_update_authorized())):
             return self.respond(403, {"error": "forbidden"})
         if route == "/api/music/install-public":
             # Explicitly authenticated user gesture. The backend selects one
@@ -882,6 +970,10 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 MIRROR_LOCK.release()
         try:
+            if route == "/api/updates/owner":
+                if not self.is_local_update_client():
+                    return self.respond(403, {"error": "Enable or disable remote updates on the host's local Portal."})
+                return self.set_update_owner(body.get("login"))
             if route == "/api/updates/check":
                 return self.respond(200, UPDATES.check())
             if route == "/api/updates/apply":

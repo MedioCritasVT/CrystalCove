@@ -1,56 +1,65 @@
 "use strict";
 
-// Links are separate from installation and registration. A remote browser's
-// loopback is not the media host, and a local Serve config is not proof that a
-// named route is approved. Reuse the directory on the current private origin.
+// Both views show the same app row. The read-only API only returns configured
+// private Serve targets; loopback shortcuts remain a separate local fallback.
 async function showPortalMediaDirectory() {
   const local = document.getElementById("media-service-local");
-  const remote = document.getElementById("media-service-remote");
   const status = document.getElementById("media-service-directory-status");
-  const link = document.getElementById("media-service-private-link");
-  if (!local || !remote || !status || !link) return;
-  link.hidden = true;
-  const location = window.location;
-  remote.hidden = false;
-  if (location.hostname === "127.0.0.1") {
-    local.hidden = false;
-    status.textContent = "Looking for the configured private Tailscale directory…";
-    try {
-      const response = await fetch("/api/services/directory", {cache:"no-store"});
-      const directory = response.ok && (await response.json()).url;
-      if (typeof directory === "string") {
-        const url = new URL(directory);
-        if (url.protocol === "https:" && url.hostname.endsWith(".ts.net") &&
-            !url.username && !url.password && !url.search && !url.hash &&
-            ["/media-services", "/media-services/"].includes(url.pathname)) {
-          link.href = url.href;
-          link.hidden = false;
-          status.textContent = "Open the saved private links on Tailscale. The media host and service must be online.";
-          return;
-        }
-      }
-    } catch {}
-    status.textContent = "No private link page is configured for this Portal. Use the Tailscale dashboard or the local fallback below.";
+  const directory = document.getElementById("media-service-private-link");
+  if (!local || !status || !directory) return;
+  const isLocal = window.location.hostname === "127.0.0.1";
+  const isTailscale = window.location.protocol === "https:" && window.location.hostname.endsWith(".ts.net");
+  local.hidden = !isLocal;
+  if (!isLocal && !isTailscale) {
+    status.textContent = "Open the Portal through its private Tailscale address to use these links.";
     return;
   }
-  status.textContent = "Open the Portal on the media host for local links, or use Tailscale for approved remote services.";
-  if (location.protocol !== "https:" || !location.hostname.endsWith(".ts.net")) return;
+  function privateUrl(value, paths) {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" && url.hostname.endsWith(".ts.net") &&
+          !url.username && !url.password && !url.search && !url.hash && paths.includes(url.pathname))
+        return url.href;
+    } catch {}
+    return null;
+  }
+  const appIds = ["jellyfin", "kavita", "navidrome", "immich", "searxng"];
+  let count = 0;
   try {
-    const response = await fetch("/media-services", {
-      credentials:"omit", redirect:"error", cache:"no-store"
-    });
-    if (response.ok && response.headers.get("content-type")?.startsWith("text/html") &&
-        /<title>Conflux Portal [|] Media Services<\/title>/i.test(await response.text())) {
-      link.hidden = false;
-      status.textContent = "Open the saved private links for this Portal. The media host and service must be online.";
-      return;
+    const response = await fetch("/api/services/links", {cache:"no-store", redirect:"error"});
+    const data = response.ok ? await response.json() : {};
+    for (const id of appIds) {
+      const button = document.getElementById("media-open-" + id);
+      const url = privateUrl(data.apps?.[id], ["/"]);
+      if (!button || !url) continue;
+      button.href = url;
+      button.removeAttribute("aria-disabled");
+      count++;
+    }
+    const fallback = privateUrl(data.url, ["/media-services", "/media-services/"]);
+    if (fallback && count !== appIds.length) {
+      directory.href = fallback;
+      directory.hidden = false;
     }
   } catch {}
-  status.textContent = "This Portal doesn't have a private link page. Find approved services in the Tailscale dashboard.";
+  status.textContent = count === appIds.length
+    ? "Open an app through its private Tailscale link."
+    : count ? "Apps without a configured private link are unavailable here."
+    : isLocal ? "No private app links were found. You can use the local fallback on this computer."
+    : "No private app links were found for this Portal.";
 }
-document.querySelectorAll('[data-page="service-setup"], [data-go="service-setup"]').forEach(control => {
-  control.addEventListener("click", showPortalMediaDirectory, {once:true});
-});
+(() => {
+  let loaded = false;
+  const open = () => {
+    if (loaded) return;
+    loaded = true;
+    return showPortalMediaDirectory();
+  };
+  document.querySelectorAll('[data-page="service-setup"], [data-go="service-setup"]').forEach(control => {
+    control.addEventListener("click", open);
+  });
+})();
 function appendPortalSetupCommand(parent, command) {
   const pre = document.createElement("pre"), code = document.createElement("code");
   code.textContent = command; pre.append(code); parent.append(pre);

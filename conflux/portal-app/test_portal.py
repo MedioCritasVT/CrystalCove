@@ -557,6 +557,62 @@ class PortalSmokeTest(unittest.TestCase):
             urlopen(unexpected_body, timeout=3)
         self.assertEqual(err.exception.code, 400)
 
+    def test_tailscale_updater_is_owner_opt_in_and_scope_isolated(self):
+        settings = Path(self.tmp.name) / "tailscale-updates.json"
+        host = "portal.example.ts.net"
+        user = "owner@example.com"
+        identity = {"Host": host, "Tailscale-User-Login": user}
+        def request(path, headers=identity, *, send=False):
+            body = b"{}" if send else None
+            req = Request(self.base + path, data=body,
+                          headers={"Content-Type": "application/json", **headers})
+            with urlopen(req, timeout=3) as response:
+                return json.load(response)
+
+        with mock.patch.object(portal, "UPDATE_OWNER", settings), \
+                mock.patch.object(portal.tailscale_media, "private_portal_route") as private, \
+                mock.patch.object(portal.UPDATES, "check", return_value={"can_apply": True}) as check, \
+                mock.patch.object(portal.UPDATES, "apply", return_value={"updated": True}) as apply:
+            private.return_value = True
+            with self.assertRaises(HTTPError) as error:
+                request("/api/updates/session")
+            self.assertEqual(error.exception.code, 403)
+            self.assertTrue(self.post("/api/updates/owner", {"login": user})[1]["enabled"])
+            self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(self.get("/api/updates/session")[1]), {"login": user})
+            self.assertEqual(set(request("/api/updates/session")), {"update_token"})
+            token = request("/api/updates/session")["update_token"]
+            write = dict(identity, Origin="https://" + host, **{"X-Conflux-Update-Token":token})
+            self.assertTrue(request("/api/updates/check", write, send=True)["can_apply"])
+            self.assertTrue(request("/api/updates/apply", write, send=True)["updated"])
+            check.assert_called_once_with()
+            apply.assert_called_once_with()
+
+            for path, headers, send in (
+                ("/api/status", identity, False),
+                ("/api/updates/session", {"Host": host}, False),
+                ("/api/updates/session", dict(identity, **{"Tailscale-User-Login":"other@example.com"}), False),
+                ("/api/updates/check", dict(write, Origin="https://elsewhere.example.org"), True),
+                ("/api/updates/check", dict(write, **{"X-Conflux-Update-Token":"f" * 64}), True),
+                ("/api/updates/owner", write, True),
+                ("/api/desktop/install", write, True),
+                ("/api/services/install", write, True)
+            ):
+                with self.assertRaises(HTTPError) as error:
+                    request(path, headers, send=send)
+                self.assertEqual(error.exception.code, 403)
+            private.return_value = False
+            with self.assertRaises(HTTPError) as error:
+                request("/api/updates/check", write, send=True)
+            self.assertEqual(error.exception.code, 403)
+            self.assertFalse(self.post("/api/updates/owner", {"login": ""})[1]["enabled"])
+            self.assertFalse(settings.exists())
+            private.return_value = True
+            with self.assertRaises(HTTPError) as error:
+                request("/api/updates/check", write, send=True)
+            self.assertEqual(error.exception.code, 403)
+            check.assert_called_once_with()
+
     def test_service_mirror_script_is_served_and_port_map_visible(self):
         _, html = self.get("/")
         for name in ("mirror-check", "mirror-install", "mirror-approve"):
@@ -566,6 +622,32 @@ class PortalSmokeTest(unittest.TestCase):
         status, script = self.get("/service-setup.js")
         self.assertEqual(status, 200)
         self.assertIn("/api/services/install", script)
+
+    def test_private_media_links_do_not_enable_remote_admin(self):
+        links = {"url": None, "apps": {"jellyfin": "https://media.example.ts.net:8096/"}}
+        route = self.base + "/api/services/links"
+        remote_host = "portal.example.ts.net"
+        with mock.patch.object(portal.tailscale_media, "portal_media_links", return_value=links) as discover:
+            _, body = self.get("/api/services/links")
+            self.assertEqual(json.loads(body), links)
+            discover.assert_called_once_with(self.server.server_port, None)
+            remote = Request(route, headers={"Host": remote_host})
+            with urlopen(remote, timeout=3) as response:
+                self.assertEqual(json.load(response), links)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            discover.assert_called_with(self.server.server_port, remote_host)
+            external = Request(route, headers={"Host": "unrelated.example.invalid"})
+            with self.assertRaises(HTTPError) as error:
+                urlopen(external, timeout=3)
+            self.assertEqual(error.exception.code, 403)
+
+        for path in ("/api/services/install", "/api/services/tailscale/register"):
+            remote = Request(self.base + path, data=b"{}", method="POST",
+                             headers={"Host": remote_host, "Origin": "https://" + remote_host,
+                                      "Content-Type": "application/json", "X-Conflux-Token": portal.TOKEN})
+            with self.assertRaises(HTTPError) as error:
+                urlopen(remote, timeout=3)
+            self.assertEqual(error.exception.code, 403)
 
     def test_mirror_install_needs_authenticated_local_approval(self):
         unauthorized = Request(self.base + "/api/services/install",
