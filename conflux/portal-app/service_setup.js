@@ -1,4 +1,19 @@
 "use strict";
+function appendPortalSetupCommand(parent, command) {
+  const pre = document.createElement("pre"), code = document.createElement("code");
+  code.textContent = command; pre.append(code); parent.append(pre);
+  const copy = document.createElement("button");
+  copy.type = "button"; copy.className = "action secondary"; copy.textContent = "Copy command";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(command);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Select and copy the command above";
+    }
+  });
+  parent.append(copy);
+}
 // Installation controls are only available from the desktop's loopback Portal.
 (() => {
   const byId = id => document.getElementById(id);
@@ -42,7 +57,7 @@
     } else if (deps && deps.suggested_install_command_NOT_EXECUTED) {
       add(output, "p", "Missing CachyOS packages: " + deps.missing_required_packages.join(", "));
       add(output, "p", "Review and run this in Konsole on this computer, then check again. Pacman may also update installed packages. Portal won’t run it for you.");
-      add(add(output, "pre", ""), "code", deps.suggested_install_command_NOT_EXECUTED);
+      appendPortalSetupCommand(output, deps.suggested_install_command_NOT_EXECUTED);
     }
     if (data.platform === "cachyos" && data.checks.podman && !data.checks.user_quadlet) {
       add(output, "p", "Podman is installed, but its user Quadlet generator isn’t available. Check the Podman package before installing services.");
@@ -270,9 +285,13 @@
       for (const [key, value] of Object.entries(data.checks))
         row(list, "li", key.replaceAll("_"," ") + ": " + (value ? "ready" : "needs attention"));
     }
+    for (const item of data.setup_commands || []) {
+      row(out, "p", item.label);
+      appendPortalSetupCommand(out, item.command);
+    }
     if (data.command) {
       row(out, "p", "Manual fallback if Portal cannot run Tailscale:");
-      row(row(out, "pre", ""), "code", data.command);
+      appendPortalSetupCommand(out, data.command);
     }
   }
   if (addon.every(Boolean)) {
@@ -314,13 +333,81 @@
   }
   if (named.every(Boolean)) {
     const [select, check, out, ready, apply, status] = named;
+    const auto = get("named-service-register");
+    const connection = get("named-registry-connection");
+    const tailnet = get("named-registry-tailnet");
+    const client = get("named-registry-client-id");
+    const secret = get("named-registry-secret");
+    const connect = get("named-registry-connect");
+    const disconnect = get("named-registry-disconnect");
+    const connectionStatus = get("named-registry-status");
+    if (connect && disconnect && tailnet && client && secret && connectionStatus) {
+      for (const control of [connect, disconnect, tailnet, client, secret]) control.disabled = !local;
+      connect.addEventListener("click", async () => {
+        if (!local) return;
+        const client_secret = secret.value;
+        secret.value = "";
+        connect.disabled = disconnect.disabled = true;
+        notice(connectionStatus, "Checking the Services credential…");
+        try {
+          const data = await call("tailscale/connect", {tailnet:tailnet.value, client_id:client.value, client_secret});
+          tailnet.value = client.value = "";
+          notice(connectionStatus, data.detail);
+        } catch (error) { notice(connectionStatus, error.message); }
+        finally { connect.disabled = disconnect.disabled = false; }
+      });
+      disconnect.addEventListener("click", async () => {
+        if (!local) return;
+        disconnect.disabled = true;
+        try {
+          const data = await call("tailscale/disconnect", {});
+          notice(connectionStatus, data.detail);
+        } catch (error) { notice(connectionStatus, error.message); }
+        finally { disconnect.disabled = false; }
+      });
+    }
     let plan = "";
     const reset = () => { plan = ""; apply.disabled = true; };
     reset();
     check.disabled = !local || !ready.checked;
+    if (auto) auto.disabled = check.disabled;
     if (!local) notice(status, "Open Portal at 127.0.0.1 on the host to register a service.");
     select.addEventListener("change", () => { reset(); out.replaceChildren(); notice(status, ""); });
-    ready.addEventListener("change", () => { reset(); check.disabled = !local || !ready.checked; });
+    ready.addEventListener("change", () => {
+      reset();
+      check.disabled = !local || !ready.checked;
+      if (auto) auto.disabled = check.disabled;
+    });
+    if (auto) auto.addEventListener("click", async () => {
+      if (!local || !ready.checked) return;
+      reset();
+      auto.disabled = select.disabled = ready.disabled = check.disabled = true;
+      notice(status, "Checking the local app before registering it…");
+      try {
+        const data = await call("tailscale/check", {app:select.value, setup_complete:true});
+        details(out, data);
+        if (!data.ready || !data.plan_token) {
+          notice(status, "The app or host is not ready. See the reason above.");
+          return;
+        }
+        notice(status, "Confirm on this computer to create the named entry and advertise the host.");
+        const result = await call("tailscale/register", {
+          plan_token:data.plan_token, setup_complete:true, create_entry:true,
+          explicit_confirmation:"REGISTER PRIVATE SERVICE",
+        });
+        details(out, result);
+        if (result.url) row(out, "p", "Tailscale URL: " + result.url);
+        notice(status, result.status === "pending_approval" ? "Dashboard entry verified; host approval is pending." :
+          result.registered ? "Dashboard entry and local host advertisement verified. Test from another device." :
+          "Dashboard entry verified, but the host was not confirmed.");
+      } catch (error) {
+        notice(status, error.message);
+        if (connection && error.message.includes("Connect Tailscale Services")) connection.open = true;
+      } finally {
+        select.disabled = ready.disabled = false;
+        auto.disabled = check.disabled = !ready.checked;
+      }
+    });
     check.addEventListener("click", async () => {
       if (!local || !ready.checked) return;
       reset();

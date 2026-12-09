@@ -177,9 +177,25 @@ def _probe():
             checks["no_docker_project_or_name_collisions"] = _docker_is_clear(candidate)
             selected = candidate
             break  # Never fail over to a different engine to dodge collisions.
+    setup_commands = []
+    if distro.get("ID", "").lower() == "cachyos" and (
+            not checks["local_docker_engine"] or not checks["docker_compose_plugin"]
+            or not checks["docker_loopback_safe"]):
+        setup_commands.append({
+            "label": "Install or update Docker and Compose on CachyOS. Review the full package transaction before confirming.",
+            "command": "sudo pacman -Syu --needed docker docker-compose",
+        })
+        if not checks["local_docker_engine"]:
+            setup_commands.extend([
+                {"label": "Start the system Docker service if you are not using rootless Docker.",
+                 "command": "sudo systemctl enable --now docker"},
+                {"label": "Only if local Docker reports permission denied: this grants administrator-equivalent Docker access. Then log out and back in.",
+                 "command": 'sudo usermod -aG docker "$USER"'},
+            ])
     return {
         "host": distro.get("PRETTY_NAME", distro.get("ID", "unknown")),
         "checks": checks,
+        "setup_commands": setup_commands,
         "ready": all(checks.values()),
         "requirements": list(REQUIREMENTS),
         "release": RELEASE,
