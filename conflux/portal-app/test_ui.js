@@ -96,6 +96,14 @@ assert(html.includes("8443") && html.includes("8444") && html.includes("8445"), 
 assert(html.includes("First run: add media without entering a container"), "container mount onboarding missing");
 for (const mount of ["/media", "/music", "/books", "/comics", "/manga"]) assert(html.includes("<code>" + mount + "</code>"), "missing media mount " + mount);
 assert(html.includes('src="/service-setup.js"'), "service UI script missing");
+const mediaDirectory = html.split('id="media-service-directory"')[1].split('<h3>Media Mirror Setup</h3>')[0];
+assert(/data-page="service-setup"[^>]*>.*?class="nav-label">Media Services<\/span>/.test(html));
+for (const [label,port] of [["Jellyfin",8096],["Kavita",5000],["Navidrome",4533],["Immich",2283],["SearXNG",8888]]) {
+  assert(mediaDirectory.includes('href="http://127.0.0.1:'+port+'/"') &&
+         mediaDirectory.includes(">"+label+"</a>"), "missing local media launcher: " + label);
+}
+assert(mediaDirectory.includes('href="/media-services" hidden'), "private link must be checked before showing");
+
 for (const id of ["mirror-storage-manager","mirror-storage-service","mirror-storage-target",
                    "mirror-storage-folder","mirror-storage-browse","mirror-storage-plan",
                    "mirror-storage-preview","mirror-storage-approve","mirror-storage-apply"]) {
@@ -346,3 +354,53 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
   console.log("Portal UI smoke: navigation, palettes, release, folder search, registration, Launch, updates and desktop setup OK");
 })().catch(err => {console.error(err);process.exitCode=1;});
+
+async function verifyMediaEntries() {
+  const script = fs.readFileSync("service_setup.js", "utf8");
+  for (const [hostname, protocol, response, expected] of [
+    ["127.0.0.1", "http:", null, "local"],
+    ["portal.example.invalid", "https:", null, "none"],
+    ["portal.example.ts.net", "https:", {ok:false}, "none"],
+    ["portal.example.ts.net", "https:", {ok:true, title:"Another app"}, "none"],
+    ["portal.example.ts.net", "https:", {ok:true, title:"Conflux Portal | Media Services"}, "private"]
+  ]) {
+    const elements = Object.fromEntries([
+      "media-service-local", "media-service-remote", "media-service-directory-status", "media-service-private-link"
+    ].map(id => [id, {hidden:true, textContent:""}]));
+    let openMedia;
+    let fetched = false;
+    vm.runInNewContext(script, {
+      document: {
+        getElementById: id => elements[id],
+        querySelectorAll: selector => {
+          if (selector.startsWith('[data-page="service-setup"]')) {
+            return [{addEventListener: (event, callback) => {
+              assert.equal(event, "click");
+              openMedia = callback;
+            }}];
+          }
+          return [];
+        }
+      },
+      window: {location:{hostname,protocol}},
+      fetch: async (url, options) => {
+        fetched = true;
+        assert.equal(url, "/media-services");
+        assert.equal(options.redirect, "error");
+        assert.equal(options.credentials, "omit");
+        return {
+          ok:response.ok, headers:{get: () => "text/html; charset=utf-8"},
+          text: async () => "<title>" + response.title + "</title>"
+        };
+      }
+    });
+    assert.equal(fetched, false, "no directory fetch on Portal startup");
+    await openMedia();
+    assert.equal(fetched, response !== null);
+    assert.equal(!elements["media-service-local"].hidden, expected === "local");
+    assert.equal(!elements["media-service-remote"].hidden, expected !== "local");
+    assert.equal(!elements["media-service-private-link"].hidden, expected === "private");
+  }
+  console.log("Media Services checks: local, private directory, missing directory, and unrelated remote host");
+}
+verifyMediaEntries().catch(err => {console.error(err);process.exitCode=1;});

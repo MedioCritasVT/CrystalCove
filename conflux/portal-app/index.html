@@ -30,7 +30,7 @@ main{width:100%;max-width:1200px;margin:0 auto;padding:35px clamp(18px,4.8vw,56p
 .notice{border:1px solid #89744f;background:#30291f;padding:12px 16px;border-radius:11px;margin:0 0 28px;color:#eee0c8}
 .panel{--accent:var(--amber);--echo:var(--violet)}
 #philosophy{--accent:var(--green);--echo:var(--violet)}#about-arch{--accent:var(--violet);--echo:var(--amber)}#home{--accent:var(--amber);--echo:var(--violet)}#apps{--accent:var(--violet);--echo:var(--green)}#downloads{--accent:var(--amber);--echo:var(--blue)}#vos{--accent:var(--blue);--echo:var(--green)}#library{--accent:var(--violet);--echo:var(--amber)}#nodes{--accent:var(--green);--echo:var(--violet)}#service-setup{--accent:var(--blue);--echo:var(--green)}#guide{--accent:var(--amber);--echo:var(--green)}#studio{--accent:var(--violet);--echo:var(--blue)}
-.panel[hidden]{display:none}
+.panel[hidden],#media-service-directory [hidden]{display:none!important}
 .eyebrow{letter-spacing:.14em;text-transform:uppercase;font-size:.78rem;color:var(--accent);font-weight:700}
 h2{font:normal clamp(2rem,4.8vw,3.2rem)/1.15 Georgia,serif;margin:11px 0 14px}h3{font:normal 1.4rem/1.32 Georgia,serif;margin:0 0 12px;color:var(--ink)}
 h4{font-size:1.1rem;margin:14px 0 8px}
@@ -384,7 +384,7 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
     <p class="nav-group-label" id="nav-group-maintain"><span aria-hidden="true">04</span> Maintain</p>
     <button data-page="settings" type="button"><span class="nav-symbol" aria-hidden="true"><span class="nav-glyph">⚙</span></span><span class="nav-label">Settings</span></button>
     <button data-page="updates" type="button"><span class="nav-symbol" aria-hidden="true"><span class="nav-glyph">↻</span></span><span class="nav-label">Updates &amp; Setup</span></button>
-    <button data-page="service-setup" type="button"><span class="nav-symbol" aria-hidden="true"><span class="nav-glyph">⚙</span></span><span class="nav-label">Media Mirror Setup</span></button>
+    <button data-page="service-setup" type="button"><span class="nav-symbol" aria-hidden="true"><span class="nav-glyph">⚙</span></span><span class="nav-label">Media Services</span></button>
   </div>
   <div class="nav-utilities" aria-label="Developer tools">
     <span class="nav-utilities-label">Your workspace</span>
@@ -625,7 +625,27 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
 </section>
 
 <section class="panel" id="service-setup" hidden>
-  <div class="room-hero"><div class="room-words"><div class="eyebrow">Bazzite and CachyOS · Private media mirror</div><h2>Media Mirror Setup</h2><p class="lead">Install three separate, rootless media services on Bazzite or CachyOS after a prerequisite check and your approval. This does not migrate a server, import existing libraries, or expose anything to the internet.</p></div><aside class="room-companions" id="room-companion-service-setup" data-room="service-setup" aria-label="Node companions for service setup"></aside></div>
+  <div class="room-hero"><div class="room-words"><div class="eyebrow">Bazzite and CachyOS · Private media mirror</div><h2>Media Services</h2><p class="lead">Open the apps already running on your media host, or set up new services below.</p></div><aside class="room-companions" id="room-companion-service-setup" data-room="service-setup" aria-label="Node companions for service setup"></aside></div>
+  <div class="download-panel" id="media-service-directory">
+    <h3>Open your services</h3>
+    <div id="media-service-local" hidden>
+      <p>These links open installed services on this computer. If one doesn't open, it may not be running.</p>
+      <div class="row-actions">
+        <a class="action secondary" href="http://127.0.0.1:8096/" target="_blank" rel="noopener noreferrer">Jellyfin</a>
+        <a class="action secondary" href="http://127.0.0.1:5000/" target="_blank" rel="noopener noreferrer">Kavita</a>
+        <a class="action secondary" href="http://127.0.0.1:4533/" target="_blank" rel="noopener noreferrer">Navidrome</a>
+        <a class="action secondary" href="http://127.0.0.1:2283/" target="_blank" rel="noopener noreferrer">Immich</a>
+        <a class="action secondary" href="http://127.0.0.1:8888/" target="_blank" rel="noopener noreferrer">SearXNG</a>
+      </div>
+    </div>
+    <div id="media-service-remote" hidden>
+      <p id="media-service-directory-status" role="status">Remote links require private Tailscale access.</p>
+      <a class="action" id="media-service-private-link" href="/media-services" hidden>Open private media links</a>
+      <a class="action secondary" href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a>
+    </div>
+  </div>
+  <h3>Media Mirror Setup</h3>
+  <p>Install three separate, rootless media services on Bazzite or CachyOS after a prerequisite check and your approval. This doesn't migrate a server, import libraries, or expose anything to the internet.</p>
   <p class="status-line"><strong>Media bundle:</strong> Jellyfin, Kavita, and Navidrome start with empty local libraries. Immich and SearXNG are separate choices below. No installation copies existing media, enables remote access, or sets up backups.</p>
   <h3>Service ports</h3>
   <p>These are loopback-only local ports. The optional Tailscale HTTPS ports are suggested for later manual private routing.</p>
@@ -783,7 +803,7 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
     </article>
     <article class="card settings-card">
       <h3>Maintenance &amp; storage</h3><p>Discovery registrations and associations are stored in the local index database, not in GitHub. Theme and startup preferences belong to this browser profile.</p>
-      <div class="discovery-actions"><button class="action secondary" type="button" data-go="updates">Updates &amp; Setup</button><button class="action secondary" type="button" data-go="service-setup">Media Mirror Setup</button></div>
+      <div class="discovery-actions"><button class="action secondary" type="button" data-go="updates">Updates &amp; Setup</button><button class="action secondary" type="button" data-go="service-setup">Media Services</button></div>
     </article>
     <article class="card settings-card settings-wide">
       <h3>Project applications</h3><p class="theme-note">Choose a project launcher and indexed directory independently of file-type defaults.</p>
