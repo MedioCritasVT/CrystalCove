@@ -94,3 +94,28 @@ class NamedServicesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class PortalDirectoryTests(unittest.TestCase):
+    def test_only_existing_private_directory_on_portal_route_is_returned(self):
+        from unittest.mock import patch
+        import tailscale_media
+        suffix = "example.ts.net"
+        socket = "portal.example.ts.net:443"
+        entry = {
+            "TCP": {"443": {"HTTPS": True}},
+            "Web": {socket: {"Handlers": {
+                "/": {"Proxy": "http://127.0.0.1:8765"},
+                "/media-services": {"Path": "/var/lib/portal/media-services.html"},
+            }}},
+        }
+        config = {"Services": {"svc:portal": entry}}
+        with patch.object(tailscale_media, "_host", return_value=suffix), \
+                patch.object(tailscale_media, "_json", return_value=config):
+            self.assertEqual(tailscale_media.portal_directory_url(8765),
+                             "https://portal.example.ts.net/media-services")
+            self.assertIsNone(tailscale_media.portal_directory_url(8766))
+            config["AllowFunnel"] = {socket: True}
+            self.assertIsNone(tailscale_media.portal_directory_url(8765))
+            del config["AllowFunnel"]
+            del entry["Web"][socket]["Handlers"]["/media-services"]
+            self.assertIsNone(tailscale_media.portal_directory_url(8765))

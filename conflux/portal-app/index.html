@@ -628,8 +628,14 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
   <div class="room-hero"><div class="room-words"><div class="eyebrow">Bazzite and CachyOS · Private media mirror</div><h2>Media Services</h2><p class="lead">Open the apps already running on your media host, or set up new services below.</p></div><aside class="room-companions" id="room-companion-service-setup" data-room="service-setup" aria-label="Node companions for service setup"></aside></div>
   <div class="download-panel" id="media-service-directory">
     <h3>Open your services</h3>
-    <div id="media-service-local" hidden>
-      <p>These links open installed services on this computer. If one doesn't open, it may not be running.</p>
+    <div id="media-service-remote" hidden>
+      <p id="media-service-directory-status" role="status">Remote links require private Tailscale access.</p>
+      <a class="action" id="media-service-private-link" href="/media-services" hidden>Open private Tailscale media links</a>
+      <a class="action secondary" href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a>
+    </div>
+    <details id="media-service-local" hidden>
+      <summary>Local fallback (this computer only)</summary>
+      <p>These links only open installed services on the media host itself.</p>
       <div class="row-actions">
         <a class="action secondary" href="http://127.0.0.1:8096/" target="_blank" rel="noopener noreferrer">Jellyfin</a>
         <a class="action secondary" href="http://127.0.0.1:5000/" target="_blank" rel="noopener noreferrer">Kavita</a>
@@ -637,12 +643,7 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
         <a class="action secondary" href="http://127.0.0.1:2283/" target="_blank" rel="noopener noreferrer">Immich</a>
         <a class="action secondary" href="http://127.0.0.1:8888/" target="_blank" rel="noopener noreferrer">SearXNG</a>
       </div>
-    </div>
-    <div id="media-service-remote" hidden>
-      <p id="media-service-directory-status" role="status">Remote links require private Tailscale access.</p>
-      <a class="action" id="media-service-private-link" href="/media-services" hidden>Open private media links</a>
-      <a class="action secondary" href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a>
-    </div>
+    </details>
   </div>
   <h3>Media Mirror Setup</h3>
   <p>Install three separate, rootless media services on Bazzite or CachyOS after a prerequisite check and your approval. This doesn't migrate a server, import libraries, or expose anything to the internet.</p>

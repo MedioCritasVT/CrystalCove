@@ -11,11 +11,28 @@ async function showPortalMediaDirectory() {
   if (!local || !remote || !status || !link) return;
   link.hidden = true;
   const location = window.location;
+  remote.hidden = false;
   if (location.hostname === "127.0.0.1") {
     local.hidden = false;
+    status.textContent = "Looking for the configured private Tailscale directory…";
+    try {
+      const response = await fetch("/api/services/directory", {cache:"no-store"});
+      const directory = response.ok && (await response.json()).url;
+      if (typeof directory === "string") {
+        const url = new URL(directory);
+        if (url.protocol === "https:" && url.hostname.endsWith(".ts.net") &&
+            !url.username && !url.password && !url.search && !url.hash &&
+            ["/media-services", "/media-services/"].includes(url.pathname)) {
+          link.href = url.href;
+          link.hidden = false;
+          status.textContent = "Open the saved private links on Tailscale. The media host and service must be online.";
+          return;
+        }
+      }
+    } catch {}
+    status.textContent = "No private link page is configured for this Portal. Use the Tailscale dashboard or the local fallback below.";
     return;
   }
-  remote.hidden = false;
   status.textContent = "Open the Portal on the media host for local links, or use Tailscale for approved remote services.";
   if (location.protocol !== "https:" || !location.hostname.endsWith(".ts.net")) return;
   try {

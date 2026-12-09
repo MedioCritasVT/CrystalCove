@@ -358,7 +358,9 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 async function verifyMediaEntries() {
   const script = fs.readFileSync("service_setup.js", "utf8");
   for (const [hostname, protocol, response, expected] of [
-    ["127.0.0.1", "http:", null, "local"],
+    ["127.0.0.1", "http:", {directory:"https://portal.example.ts.net/media-services"}, "local-private"],
+    ["127.0.0.1", "http:", {directory:null}, "local"],
+    ["127.0.0.1", "http:", {directory:"https://unexpected.example.invalid/media-services"}, "local"],
     ["portal.example.invalid", "https:", null, "none"],
     ["portal.example.ts.net", "https:", {ok:false}, "none"],
     ["portal.example.ts.net", "https:", {ok:true, title:"Another app"}, "none"],
@@ -383,8 +385,13 @@ async function verifyMediaEntries() {
         }
       },
       window: {location:{hostname,protocol}},
+      URL,
       fetch: async (url, options) => {
         fetched = true;
+        if (hostname === "127.0.0.1") {
+          assert.equal(url, "/api/services/directory");
+          return {ok:true, json:async () => ({url:response.directory})};
+        }
         assert.equal(url, "/media-services");
         assert.equal(options.redirect, "error");
         assert.equal(options.credentials, "omit");
@@ -397,9 +404,10 @@ async function verifyMediaEntries() {
     assert.equal(fetched, false, "no directory fetch on Portal startup");
     await openMedia();
     assert.equal(fetched, response !== null);
-    assert.equal(!elements["media-service-local"].hidden, expected === "local");
-    assert.equal(!elements["media-service-remote"].hidden, expected !== "local");
-    assert.equal(!elements["media-service-private-link"].hidden, expected === "private");
+    assert.equal(!elements["media-service-local"].hidden, expected.startsWith("local"));
+    assert.equal(elements["media-service-remote"].hidden, false);
+    assert.equal(!elements["media-service-private-link"].hidden, expected.endsWith("private"));
+    if (expected === "local-private") assert.equal(elements["media-service-private-link"].href, response.directory);
   }
   console.log("Media Services checks: local, private directory, missing directory, and unrelated remote host");
 }
