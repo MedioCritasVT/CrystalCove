@@ -30,6 +30,11 @@ REQUIREMENTS = {
         ("kdialog", "kdialog", False, "Optional KDE native folder picker; manual path entry also works."),
         ("zenity", "zenity", False, "Alternative optional graphical folder picker."),
     ],
+    "media-mirror": [
+        ("podman", "podman", True, "Runs the rootless media containers and supplies Quadlet."),
+        ("kdialog", "kdialog", False, "Native KDE confirmation for Portal setup."),
+        ("zenity", "zenity", False, "Alternative native confirmation."),
+    ],
     "media-foundation": [
         ("podman", "podman", True, "Container runtime for a future, separately approved server stack."),
         ("podman-compose", "podman-compose", True, "Compose provider for future service definitions."),
@@ -112,6 +117,12 @@ def inspect(profile: str, *, distro: dict[str, str] | None = None,
                      "status": status, "detail": detail, "purpose": why})
     is_cachyos = distro.get("ID", "").lower() == "cachyos"
     missing = missing_required(rows)
+    # The mirror needs one dialog, not both. On KDE suggest KDialog only if
+    # both choices are confirmed absent from this CachyOS install.
+    if profile == "media-mirror" and all(
+        r["status"] == "missing" for r in rows if r["binary"] in {"kdialog", "zenity"}
+    ):
+        missing = sorted([*missing, "kdialog"])
     # Never provide a distro-specific package command without positive CachyOS
     # identification AND a successful local pacman inventory.
     install_preview = None

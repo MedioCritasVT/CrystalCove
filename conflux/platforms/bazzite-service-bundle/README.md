@@ -1,10 +1,18 @@
-# Conflux Bazzite Media Mirror — first service installer candidate
+# Conflux Media Mirror — Bazzite and CachyOS
 
 **State:** source candidate for local testing, not yet accepted on a real Bazzite host. **No server migration. No automatic backups or failover.** This package is independent of the CachyOS website/server design.
 
-This is a deliberate secondary-installation path for **Jellyfin, Kavita and Navidrome** on a Bazzite desktop. It uses the rootless Podman and user-systemd/Quadlet facilities already available on a compatible Bazzite installation. The installer can be launched through the local Conflux Portal's **Media Mirror Setup** room after updating the Portal source checkout.
+This is a separate-installation path for **Jellyfin, Kavita and Navidrome** on a Bazzite or CachyOS desktop. It uses the rootless Podman and user-systemd/Quadlet facilities already available on a compatible Bazzite installation. The installer can be launched through the local Conflux Portal's **Media Mirror Setup** room after updating the Portal source checkout.
 
 The workflow is **Check → review ports and plan → explicitly approve → Install new services → confirm the native Bazzite desktop dialog**. The last step may download container images and start newly created units. Do not click it until you have reviewed the installation's effects.
+
+## CachyOS laptop, optional apps, and named Tailscale Services
+
+1. Open Portal on the computer running the apps at `http://127.0.0.1:8765`, then **Media Mirror Setup → Check media dependencies**. CachyOS needs a working rootless Podman install, user Quadlet, cgroup v2, and KDialog or Zenity. If packages are missing, the checker may display a CachyOS package command for review; Portal neither installs OS packages nor performs a system update. Check again after installing the missing packages.
+2. **Install new services** installs only Jellyfin, Kavita, and Navidrome. Each starts with empty state and a user-local Quadlet. The Quadlets are registered at the user systemd session's default target, not for pre-login startup unless the owner separately configures lingering.
+3. **Optional services** can check and install **SearXNG** (its own rootless Podman Quadlet, port `8888`, a new private config/secret, and no built-in user sign-in) or **Immich** (port `2283`, the official pinned Docker Compose release including the image processors, database and cache). Immich requires a local, already usable Docker Engine with Compose; installing Podman alone does not unlock Immich. There is no automatic Docker permission change. These installs are separate, localhost-only, and do not adopt or overwrite existing data. Do not share the Immich database or upload tree before taking an appropriate backup.
+4. **Named Tailscale Services** advertises one selected app from the local Portal. First define the name shown in Portal in **Tailscale admin → Services** as `tcp:443`. On an eligible tagged host with Tailscale operational control, complete the app's local setup, then check and advertise the host. Approve the host in Tailscale if required. This is not Funnel, does not create admin-console definitions or change ACLs/tags, and cannot verify that your phone can reach a link. Verify access from a second authorized device. Do not advertise an unconfigured admin wizard or unauthenticated search to unintended users.
+5. To stop a newly installed user Quadlet, use its own user systemd service; preserve its config, database and media. To stop Immich without deleting data, use its dedicated project's verified Compose configuration and `stop`, not volume removal commands. Remove only the intended host advertisement from the matching named Tailscale service if you no longer want remote access.
 
 ## What this candidate does and does not do
 
@@ -37,7 +45,7 @@ All three Quadlets publish to **127.0.0.1 only**, not `0.0.0.0`, and use user-lo
 1. On the **Bazzite desktop itself**, open the existing Conflux Portal's **Updates & Setup** room. In a Git checkout, select **Check for Updates → Update → Relaunch**. The Git updater is not available to a repository ZIP without Git history.
 2. Use the direct Bazzite desktop address **`http://127.0.0.1:8765`**. A Portal accessed through a phone's Tailscale URL is for viewing; it cannot use these installation controls.
 3. Open **Media Mirror Setup** from the left navigation. Review the service names, localhost ports and optional Tailscale HTTPS ports.
-4. Press **Check Bazzite dependencies**. This performs inspection and creates an expiring, single-use plan token only when its checks pass; it does not install.
+4. Press **Check media dependencies**. This performs inspection and creates an expiring, single-use plan token only when its checks pass; it does not install.
 5. Review every report line. Check the approval box only if a new, empty installation is wanted. Press **Install new services**.
 6. Confirm the **native Bazzite desktop dialog** (KDialog or Zenity). Cancelling does not install. If no compatible local dialog is available, the service API refuses to install.
 7. Starting a service may pull its container image and create first-run application configuration. Open each localhost URL, complete the application's own admin/password setup, and check its logs and data paths before adding personal media.

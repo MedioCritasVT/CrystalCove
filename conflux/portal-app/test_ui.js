@@ -85,7 +85,7 @@ for (const id of ["node-list", "app-list", "game-feedback", "game-results",
                   "updates-check", "updates-apply", "updates-relaunch",
                   "development-setup", "bridge-repository", "bridge-handoff",
                   "codex-transcript", "codex-message", "codex-start", "codex-edits",
-                  "updates-status", "updates-details", "portal-source-path", "desktop-install", "desktop-status",
+                  "updates-status", "updates-details", "portal-source-path", "desktop-install", "desktop-export", "desktop-status",
                   ...roomIds.map(id => "room-companion-" + id)]) {
   assert(html.includes('id="' + id + '"'), "missing control " + id);
 }
@@ -193,7 +193,7 @@ const named = Object.fromEntries(
                   "game-launch", "game-linked-state", "game-picker-availability",
                    "home-game-action", "home-game-status",
                   "updates-check", "updates-apply", "updates-relaunch",
-                  "updates-status", "updates-details", "portal-source-path", "desktop-install", "desktop-status",
+                  "updates-status", "updates-details", "portal-source-path", "desktop-install", "desktop-export", "desktop-status",
                   ...roomIds.map(id => "room-companion-" + id)])
         .map(id => [id, new Element("div", id)])
 );
@@ -249,6 +249,8 @@ const fakeFetch = async (url, opts = {}) => {
   } else if (url === "/api/updates/apply") {
     result = {updated:true,commit:"abcdef1111",relaunch:true,
       detail:"Updated official main"};
+  } else if (url === "/api/desktop/export") {
+    result = {desktop_entry:"/checkout/Conflux Portal.desktop"};
   } else if (url === "/api/desktop/install") {
     result = {installed:true,desktop_entry:"/home/demo/.local/share/applications/conflux-portal.desktop"};
   } else {
@@ -259,7 +261,7 @@ const fakeFetch = async (url, opts = {}) => {
 // The real HTML starts with these action buttons disabled until a check passes.
 named["updates-apply"].disabled = true;
 named["updates-relaunch"].disabled = true;
-vm.runInNewContext(source, {document, window:{location:{pathname:"/downloads"}},fetch:fakeFetch});
+vm.runInNewContext(source, {document, window:{location:{pathname:"/downloads",hostname:"127.0.0.1"}},fetch:fakeFetch});
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 (async () => {
   await tick();
@@ -337,6 +339,10 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
   assert(calls.some(c => c.url === "/api/updates/check"), "update check must be explicit");
   assert(calls.some(c => c.url === "/api/updates/apply"), "update apply must be explicit");
   assert(calls.some(c => c.url === "/api/desktop/install"), "desktop entry must be opt-in");
+  assert(!calls.some(c => c.url === "/api/desktop/export"), "launcher export must not run on startup");
+  await named["desktop-export"].click();
+  assert(calls.some(c => c.url === "/api/desktop/export"), "launcher export must be explicit");
+  assert(named["desktop-status"].textContent.includes("/checkout/Conflux Portal.desktop"));
 
   console.log("Portal UI smoke: navigation, palettes, release, folder search, registration, Launch, updates and desktop setup OK");
 })().catch(err => {console.error(err);process.exitCode=1;});

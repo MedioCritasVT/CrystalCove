@@ -16,6 +16,7 @@ python3 inspect_dependencies.py --profile static-portal
 Other available profiles:
 
 ```bash
+python3 inspect_dependencies.py --profile media-mirror
 python3 inspect_dependencies.py --profile media-foundation
 python3 inspect_dependencies.py --profile local-portal
 python3 inspect_dependencies.py --profile static-portal --json
@@ -30,9 +31,12 @@ python3 -m unittest -v test_inspect_dependencies.py
 | --- | --- | --- |
 | `static-portal` | `podman`, `podman-compose` | `git` for clones; `tailscale` for private tests |
 | `local-portal` | `python3` version 3.10+ | `git` updater; `kdialog` or `zenity` picker |
+| `media-mirror` | `podman`, plus either KDialog or Zenity | Portal media bundle; no Compose provider is needed |
 | `media-foundation` | `podman`, `podman-compose` | `tailscale` private access, `git` source checkout |
 
 The actual public website currently has a separate [loopback-only Caddy Compose proposal](../portal-deployment/README.md). The host doesn't need a `caddy` package for that container-based approach.
+
+The media-mirror profile is used by **Media Mirror Setup** in the local Portal. It proposes installing only confirmed missing packages; Portal never executes pacman. After installing them, run the check again. Portal also checks the rootless Podman runtime, user systemd, Quadlet generator, cgroup v2, ports and collisions.
 
 The media-foundation profile checks **container tooling only**: it intentionally does *not* prescribe system packages or container images for Jellyfin, Immich, Kavita, or Navidrome. Those require a separate volume/database/backup plan and service-by-service acceptance testing. Immich in particular cannot safely be represented as a lone generic container.
 

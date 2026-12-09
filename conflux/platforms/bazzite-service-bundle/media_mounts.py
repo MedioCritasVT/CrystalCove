@@ -47,7 +47,7 @@ def _ensure_safe_source(value: str) -> tuple[Path, dict]:
         raise ValueError("Mount paths containing whitespace or ':' are not yet supported; use a stable path without them")
     source = Path(value).resolve(strict=True)
     if not source.is_dir() or not os.access(source, os.R_OK | os.X_OK):
-        raise ValueError("Selected folder is missing or not readable by this Bazzite user")
+        raise ValueError("Selected folder is missing or not readable by this user")
     if any(c in str(source) for c in (":", "\n", "\r", "\x00")) or any(c.isspace() for c in str(source)):
         raise ValueError("Resolved mount path contains unsupported characters")
     if source in (Path("/"), Path.home().resolve()) or source.is_relative_to(service_manager.ROOT.resolve()):
@@ -77,8 +77,8 @@ def _ensure_safe_source(value: str) -> tuple[Path, dict]:
 def _unit_contents(service: str) -> tuple[Path, bytes]:
     if service not in TARGETS:
         raise ValueError("Unsupported media service")
-    if not service_manager.on_bazzite() or os.geteuid() == 0:
-        raise RuntimeError("Manage these services as the regular user on Bazzite")
+    if service_manager.supported_platform() is None or os.geteuid() == 0:
+        raise RuntimeError("Manage these services as the regular user on Bazzite or CachyOS")
     unit = service_manager.file_for(service)
     if unit.is_symlink() or not unit.is_file():
         raise ValueError("Conflux user Quadlet not found as a regular file; install first")

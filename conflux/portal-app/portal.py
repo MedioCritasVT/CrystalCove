@@ -27,7 +27,7 @@ from portal_prs import PullDesk, PullError
 from portal_changes import ChatEdits, EditError
 from portal_codex import CodexBridge, CodexError
 from urllib.parse import parse_qs
-from install_desktop_launcher import install_desktop_launcher
+from install_desktop_launcher import install_desktop_launcher, export_desktop_launcher
 
 ROOT = Path(__file__).resolve().parent
 # Bundled, reviewable local service installer: never fetched from the network.
@@ -36,9 +36,15 @@ if SERVICE_BUNDLE.is_dir():
     sys.path.insert(0, str(SERVICE_BUNDLE))
     import service_manager as MEDIA_MIRROR
     import media_mounts as MEDIA_MOUNTS
+    import immich_setup
+    import searxng_setup
+    import tailscale_media
+    MEDIA_ADDONS = {"immich": immich_setup, "searxng": searxng_setup}
 else:
     MEDIA_MIRROR = None
     MEDIA_MOUNTS = None
+    MEDIA_ADDONS = {}
+    tailscale_media = None
 MIRROR_LOCK = threading.Lock()
 DISCOVERY_LOCK = threading.Lock()
 DISCOVERY_STATE_LOCK = threading.Lock()
@@ -179,10 +185,15 @@ def confirm_mirror_install_on_host():
     """Independent physical-desktop confirmation: no remote-only installs."""
     message = (
         "Create NEW, separate Jellyfin, Kavita and Navidrome services on this "
-        "Bazzite machine? This can download images and start containers. "
+        "computer? This can download images and start containers. "
         "Existing media will NOT be copied, backed up or changed. "
         "Services will listen on localhost only."
     )
+    return confirm_local_service(message)
+
+
+def confirm_local_service(message):
+    """Require the PC where Portal is running to approve service mutations."""
     program = shutil.which("kdialog")
     if program:
         cmd = [program, "--warningyesno", message, "--title", "Conflux service installer"]
@@ -629,8 +640,10 @@ class Handler(BaseHTTPRequestHandler):
         if route not in ("/api/music/install", "/api/music/install-public", "/api/launch", "/api/game/browse",
                          "/api/game/find", "/api/game/register",
                          "/api/updates/check", "/api/updates/apply",
-                         "/api/updates/relaunch", "/api/desktop/install",
+                         "/api/updates/relaunch", "/api/desktop/install", "/api/desktop/export",
                          "/api/services/check", "/api/services/install",
+                         "/api/services/addon/check", "/api/services/addon/install",
+                         "/api/services/tailscale/check", "/api/services/tailscale/register",
                          "/api/services/storage/plan", "/api/services/storage/apply",
                          "/api/services/storage/browse",
                          "/api/studio/propose", "/api/studio/publish",
@@ -746,15 +759,61 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, result)
             except StudioError as error:
                 return self.respond(409, {"error": str(error)[:400]})
+        if route in ("/api/services/addon/check", "/api/services/addon/install",
+                     "/api/services/tailscale/check", "/api/services/tailscale/register"):
+            expected = "127.0.0.1:" + str(self.server.server_port)
+            if self.client_address[0] != "127.0.0.1" or self.headers.get("Host") != expected:
+                return self.respond(403, {"error": "Open Portal on this computer at 127.0.0.1 to manage services."})
+            if not MIRROR_LOCK.acquire(blocking=False):
+                return self.respond(409, {"error": "Another service action is running."})
+            try:
+                if route.startswith("/api/services/tailscale/"):
+                    if tailscale_media is None:
+                        return self.respond(501, {"error": "Named service setup is unavailable."})
+                    if body.get("setup_complete") is not True:
+                        return self.respond(400, {"error": "Finish local app setup before advertising a private link."})
+                    if route.endswith("/check"):
+                        return self.respond(200, tailscale_media.issue_plan(body.get("app")))
+                    token = body.get("plan_token")
+                    if not isinstance(token, str) or body.get("explicit_confirmation") != "REGISTER PRIVATE SERVICE":
+                        return self.respond(400, {"error": "Review the named service and approve registration first."})
+                    if not confirm_local_service(
+                        "Advertise the reviewed app as a private named Tailscale Service? "
+                        "The app must already be set up locally. This will not make it public or change tailnet policy. "
+                        "Review who can reach the name in Tailscale access controls."
+                    ):
+                        return self.respond(409, {"error": "Private service registration was cancelled."})
+                    return self.respond(200, tailscale_media.register(token, setup_complete=True))
+                name = body.get("app")
+                addon = MEDIA_ADDONS.get(name) if isinstance(name, str) else None
+                if addon is None:
+                    return self.respond(400, {"error": "Choose Immich or SearXNG."})
+                if route.endswith("/check"):
+                    return self.respond(200, addon.issue_plan())
+                token = body.get("plan_token")
+                if not isinstance(token, str) or body.get("explicit_confirmation") != "INSTALL SELECTED ADD-ON":
+                    return self.respond(400, {"error": "Review the prerequisites and approve a fresh install first."})
+                label = {"immich": "Immich", "searxng": "SearXNG"}[name]
+                if not confirm_local_service(
+                    "Download and start a new " + label + " instance on this computer? "
+                    "Existing media and services are not imported or changed. "
+                    "The app initially listens on localhost only."
+                ):
+                    return self.respond(409, {"error": "The optional installation was cancelled."})
+                return self.respond(200, addon.install(token))
+            except (ValueError, RuntimeError, OSError) as error:
+                return self.respond(409, {"error": str(error)[:450]})
+            finally:
+                MIRROR_LOCK.release()
         # Privileged service changes are desktop-local; the remote Tailscale
         # website may be viewed but cannot run host installer actions.
         if route in ("/api/services/check", "/api/services/install",
                       "/api/services/storage/plan", "/api/services/storage/apply",
                          "/api/services/storage/browse"):
             if self.headers.get("Host") != "127.0.0.1:" + str(self.server.server_port):
-                return self.respond(403, {"error": "Use the local Bazzite Portal at 127.0.0.1 to manage services."})
+                return self.respond(403, {"error": "Use the local Portal at 127.0.0.1 to manage services."})
             if MEDIA_MIRROR is None:
-                return self.respond(501, {"error": "Bazzite bundle missing from this Portal checkout."})
+                return self.respond(501, {"error": "Media bundle missing from this Portal checkout."})
             if not MIRROR_LOCK.acquire(blocking=False):
                 return self.respond(409, {"error": "A service check or installation is already running."})
             try:
@@ -808,6 +867,14 @@ class Handler(BaseHTTPRequestHandler):
                 entry = install_desktop_launcher()
                 return self.respond(200, {"installed": True,
                                           "desktop_entry": entry})
+            if route == "/api/desktop/export":
+                if (self.client_address[0] != "127.0.0.1"
+                        or self.headers.get("Host") != "127.0.0.1:" + str(self.server.server_port)):
+                    return self.respond(403, {"error": "Export the launcher from your local Portal."})
+                try:
+                    return self.respond(200, {"desktop_entry": export_desktop_launcher()})
+                except (ValueError, OSError) as error:
+                    return self.respond(409, {"error": str(error)[:300]})
             if route == "/api/updates/relaunch":
                 if not UPDATES.restart_needed:
                     return self.respond(409, {"error": "Apply an update before relaunching."})
