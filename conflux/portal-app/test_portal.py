@@ -664,7 +664,8 @@ class PortalSmokeTest(unittest.TestCase):
 
     def test_new_setup_routes_reject_remote_host_before_check_or_write(self):
         routes = ("/api/services/addon/check", "/api/services/addon/install",
-                  "/api/services/tailscale/check", "/api/services/tailscale/register", "/api/desktop/export")
+                  "/api/services/tailscale/check", "/api/services/tailscale/register",
+                  "/api/services/tailscale/connect", "/api/services/tailscale/disconnect", "/api/desktop/export")
         for route in routes:
             with self.subTest(route=route):
                 request = Request(self.base + route, data=b"{}", method="POST", headers={
@@ -674,6 +675,29 @@ class PortalSmokeTest(unittest.TestCase):
                 with self.assertRaises(HTTPError) as error:
                     urlopen(request, timeout=3)
                 self.assertEqual(error.exception.code,403)
+
+    def test_auto_registry_needs_connection_and_does_not_leak_credentials(self):
+        with mock.patch.object(portal.tailscale_media, "_host", return_value="example.ts.net"), \
+             mock.patch.object(portal.tailscale_registry, "connect",
+                               return_value={"connected":True}) as connect, \
+             mock.patch.object(portal.tailscale_registry, "connected", side_effect=[False,True]), \
+             mock.patch.object(portal, "confirm_local_service", return_value=True) as dialog, \
+             mock.patch.object(portal.tailscale_media, "register",
+                               return_value={"registered":True,"definition":"created"}) as action:
+            _, connected = self.post("/api/services/tailscale/connect", {
+                "tailnet":"TEST", "client_id":"test-client", "client_secret":"private-test-value",
+            })
+            self.assertEqual(connected, {"connected":True})
+            connect.assert_called_once_with("TEST","test-client","private-test-value","example.ts.net")
+            body = {"plan_token":"t","setup_complete":True,"create_entry":True,
+                    "explicit_confirmation":"REGISTER PRIVATE SERVICE"}
+            with self.assertRaises(HTTPError) as err:
+                self.post("/api/services/tailscale/register", body)
+            self.assertEqual(err.exception.code,409)
+            dialog.assert_not_called()
+            _, result = self.post("/api/services/tailscale/register", body)
+        self.assertEqual(result["definition"],"created")
+        action.assert_called_once_with("t", setup_complete=True, create_entry=True)
 
     def test_export_desktop_launcher_is_opt_in(self):
         with mock.patch.object(portal, "export_desktop_launcher", return_value="/checkout/Conflux Portal.desktop") as export:

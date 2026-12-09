@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import time
 
+import tailscale_registry as registry
+
 APPS = {"jellyfin": 8096, "kavita": 5000, "navidrome": 4533, "immich": 2283, "searxng": 8888}
 _plans = {}
 
@@ -129,7 +131,7 @@ def issue_plan(app):
     return plan
 
 
-def register(plan_token, *, setup_complete=False):
+def register(plan_token, *, setup_complete=False, create_entry=False):
     if setup_complete is not True:
         raise ValueError("Confirm that local setup and access controls are complete first.")
     if not isinstance(plan_token, str):
@@ -147,14 +149,22 @@ def register(plan_token, *, setup_complete=False):
         raise RuntimeError("The route changed since the check; run a fresh check.")
     if not _listener(APPS[app]):
         raise RuntimeError("The local app stopped answering; no route was changed.")
+    definition = registry.ensure_service(service, hostname.split(".", 1)[1]) if create_entry else None
     message = ""
     if current == "absent":
-        response = _invoke(*argv[1:])
-        message = response.stdout.lower() + "\n" + response.stderr.lower()
-        if response.returncode:
-            raise RuntimeError("Tailscale did not confirm registration. Verify the named Service exists with tcp:443, this host is tagged, and your user can run Serve. Check Service hosts before retrying.")
-        if _mapping(service, hostname, target) != "identical":
-            raise RuntimeError("Tailscale did not report the expected mapping after registration. Check its status before retrying.")
+        try:
+            response = _invoke(*argv[1:])
+            message = response.stdout.lower() + "\n" + response.stderr.lower()
+            if response.returncode:
+                raise RuntimeError("Tailscale did not confirm advertisement. Check that the host is tagged and the local user can run Serve.")
+            if _mapping(service, hostname, target) != "identical":
+                raise RuntimeError("Tailscale did not report the expected local mapping after advertisement.")
+        except RuntimeError as exc:
+            if not definition:
+                raise
+            return {"app": app, "service": service, "local_url": target, "registered": False,
+                    "definition": definition, "status": "dashboard_verified_host_unverified",
+                    "detail": "The dashboard entry is confirmed, but host advertisement is not. " + str(exc)}
     pending = "approval from an admin is required" in message
     status = "pending_approval" if pending else "approval_unverified"
     detail = ("Tailscale reports that this host is awaiting admin approval." if pending else
@@ -163,4 +173,4 @@ def register(plan_token, *, setup_complete=False):
               "The local mapping is registered. Check host approval and test from an allowed device.")
     return {"app": app, "service": service, "local_url": target,
             "url": "https://" + hostname + "/", "registered": True,
-            "status": status, "detail": detail}
+            "status": status, "definition": definition, "detail": detail}

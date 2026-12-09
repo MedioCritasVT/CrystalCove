@@ -696,7 +696,17 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
   </div>
   <div class="download-panel" id="mirror-named-services">
     <h3>Named Tailscale Services</h3>
-    <p>After setting up an app locally, register this computer as the host of its named private service. Define the name first in the <a href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a> with endpoint <code>tcp:443</code>. Tailscale may require host approval there. Portal does not change device tags or who can access your network.</p>
+    <p>Finish an app’s local setup, then register it here. <strong>Register in Tailscale</strong> creates its named dashboard entry if needed and advertises this computer. Existing apps do not need to be reinstalled.</p>
+    <details id="named-registry-connection">
+      <summary>Connect Tailscale Services once</summary>
+      <p>In <a href="https://console.tailscale.com/admin/settings/trust-credentials" target="_blank" rel="noopener noreferrer">Tailscale trust credentials</a>, create an OAuth client with <strong>Services read/write only</strong>. Copy the Tailnet ID from <a href="https://login.tailscale.com/admin/settings/general" target="_blank" rel="noopener noreferrer">Tailscale General Settings</a>. Enter the three values here on this host, never in a shared message. Portal keeps them in a private local settings file, not in the checkout.</p>
+      <label for="named-registry-tailnet">Tailnet ID</label><input id="named-registry-tailnet" maxlength="160" autocomplete="off">
+      <label for="named-registry-client-id">OAuth client ID</label><input id="named-registry-client-id" maxlength="160" autocomplete="off">
+      <label for="named-registry-secret">OAuth client secret</label><input id="named-registry-secret" type="password" maxlength="400" autocomplete="new-password">
+      <p><button class="action" id="named-registry-connect" type="button">Connect Services</button>
+      <button class="action secondary" id="named-registry-disconnect" type="button">Remove local connection</button></p>
+      <p id="named-registry-status" class="status-line" role="status"></p>
+    </details>
     <label for="named-service-app">App to register</label>
     <select id="named-service-app"><option value="jellyfin">Jellyfin · conflux-jellyfin</option>
       <option value="kavita">Kavita · conflux-kavita</option>
@@ -704,8 +714,13 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
       <option value="immich">Immich · conflux-immich</option>
       <option value="searxng">SearXNG · conflux-searxng</option></select>
     <label class="mirror-confirm"><input type="checkbox" id="named-service-ready"><span>I finished local account setup where applicable and reviewed who can reach this service in Tailscale.</span></label>
-    <p><button class="action" id="named-service-check" type="button">Check named registration</button>
-      <button class="action secondary" id="named-service-apply" type="button" disabled>Advertise this host</button></p>
+    <p><button class="action" id="named-service-register" type="button" disabled>Register in Tailscale</button></p>
+    <p class="theme-note">Tailscale can approve the host automatically if your network already has an auto-approval rule. Otherwise approve it in the <a href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a>. Portal does not change access policy or device tags.</p>
+    <details>
+      <summary>Already created the name manually?</summary>
+      <p><button class="action secondary" id="named-service-check" type="button">Check existing name</button>
+        <button class="action secondary" id="named-service-apply" type="button" disabled>Advertise this host</button></p>
+    </details>
     <div class="mirror-report" id="named-service-report" aria-live="polite"></div>
     <p class="status-line" id="named-service-status" role="status"></p>
     <p class="theme-note">SearXNG does not provide a sign-in screen. Register it only if your tailnet policy limits it to the intended users. No Funnel or public access.</p>

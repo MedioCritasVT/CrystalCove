@@ -39,12 +39,14 @@ if SERVICE_BUNDLE.is_dir():
     import immich_setup
     import searxng_setup
     import tailscale_media
+    import tailscale_registry
     MEDIA_ADDONS = {"immich": immich_setup, "searxng": searxng_setup}
 else:
     MEDIA_MIRROR = None
     MEDIA_MOUNTS = None
     MEDIA_ADDONS = {}
     tailscale_media = None
+    tailscale_registry = None
 MIRROR_LOCK = threading.Lock()
 DISCOVERY_LOCK = threading.Lock()
 DISCOVERY_STATE_LOCK = threading.Lock()
@@ -644,6 +646,7 @@ class Handler(BaseHTTPRequestHandler):
                          "/api/services/check", "/api/services/install",
                          "/api/services/addon/check", "/api/services/addon/install",
                          "/api/services/tailscale/check", "/api/services/tailscale/register",
+                         "/api/services/tailscale/connect", "/api/services/tailscale/disconnect",
                          "/api/services/storage/plan", "/api/services/storage/apply",
                          "/api/services/storage/browse",
                          "/api/studio/propose", "/api/studio/publish",
@@ -760,7 +763,8 @@ class Handler(BaseHTTPRequestHandler):
             except StudioError as error:
                 return self.respond(409, {"error": str(error)[:400]})
         if route in ("/api/services/addon/check", "/api/services/addon/install",
-                     "/api/services/tailscale/check", "/api/services/tailscale/register"):
+                     "/api/services/tailscale/check", "/api/services/tailscale/register",
+                     "/api/services/tailscale/connect", "/api/services/tailscale/disconnect"):
             expected = "127.0.0.1:" + str(self.server.server_port)
             if self.client_address[0] != "127.0.0.1" or self.headers.get("Host") != expected:
                 return self.respond(403, {"error": "Open Portal on this computer at 127.0.0.1 to manage services."})
@@ -770,6 +774,12 @@ class Handler(BaseHTTPRequestHandler):
                 if route.startswith("/api/services/tailscale/"):
                     if tailscale_media is None:
                         return self.respond(501, {"error": "Named service setup is unavailable."})
+                    if route.endswith("/connect"):
+                        return self.respond(200, tailscale_registry.connect(
+                            body.get("tailnet"), body.get("client_id"), body.get("client_secret"),
+                            tailscale_media._host()))
+                    if route.endswith("/disconnect"):
+                        return self.respond(200, tailscale_registry.disconnect())
                     if body.get("setup_complete") is not True:
                         return self.respond(400, {"error": "Finish local app setup before advertising a private link."})
                     if route.endswith("/check"):
@@ -777,12 +787,18 @@ class Handler(BaseHTTPRequestHandler):
                     token = body.get("plan_token")
                     if not isinstance(token, str) or body.get("explicit_confirmation") != "REGISTER PRIVATE SERVICE":
                         return self.respond(400, {"error": "Review the named service and approve registration first."})
+                    create_entry = body.get("create_entry") is True
+                    if create_entry and not tailscale_registry.connected(tailscale_media._host()):
+                        return self.respond(409, {"error": "Open Connect Tailscale Services and authorize Portal once."})
+                    intent = ("Create the selected Tailscale Services dashboard entry if needed and advertise this computer? "
+                              if create_entry else "Advertise the reviewed app as a private named Tailscale Service? ")
                     if not confirm_local_service(
-                        "Advertise the reviewed app as a private named Tailscale Service? "
-                        "The app must already be set up locally. This will not make it public or change tailnet policy. "
-                        "Review who can reach the name in Tailscale access controls."
+                        intent + "The app must already be set up locally. "
+                        "This does not make it public or change access rules."
                     ):
                         return self.respond(409, {"error": "Private service registration was cancelled."})
+                    if create_entry:
+                        return self.respond(200, tailscale_media.register(token, setup_complete=True, create_entry=True))
                     return self.respond(200, tailscale_media.register(token, setup_complete=True))
                 name = body.get("app")
                 addon = MEDIA_ADDONS.get(name) if isinstance(name, str) else None
