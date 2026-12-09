@@ -414,8 +414,11 @@ async function updatePost(route) {
   if (!remoteUpdateToken) {
     const session = await fetch("/api/updates/session", {cache:"no-store", redirect:"error"});
     const data = await session.json();
-    if (!session.ok || !data.update_token)
+    if (!session.ok || !data.update_token) {
+      if (data.pairing && pairingPanel && !pairingPanel.hidden) pairingPanel.open = true;
       throw Error(data.error || "Remote Portal updates are not enabled for this browser.");
+    }
+    if (data.can_pair && pairingIssuer) pairingIssuer.hidden = false;
     remoteUpdateToken = data.update_token;
   }
   const response = await fetch(route, {method:"POST", redirect:"error",
@@ -428,6 +431,57 @@ async function updatePost(route) {
     throw Error(data.error || "Portal update request declined.");
   }
   return data;
+}
+const pairingPanel = document.getElementById?.("tailscale-pair-browser");
+const pairingIssuer = document.getElementById?.("tailscale-pair-issuer");
+if (pairingPanel && pairingIssuer) {
+  pairingPanel.hidden = localUpdates || window.location.protocol !== "https:" ||
+    !window.location.hostname.endsWith(".ts.net");
+  pairingIssuer.hidden = !localUpdates;
+  const code = document.getElementById("tailscale-pair-code");
+  const pair = document.getElementById("tailscale-pair-apply");
+  const pairStatus = document.getElementById("tailscale-pair-status");
+  pair.addEventListener("click", async () => {
+    const value = code.value.trim();
+    if (!value) { pairStatus.textContent = "Paste the one-time approval code."; return; }
+    code.value = "";
+    pair.disabled = true;
+    try {
+      const response = await fetch("/api/updates/pair", {
+        method:"POST", redirect:"error", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({code:value})
+      });
+      const data = await response.json();
+      if (!response.ok || !data.paired) throw Error(data.error || "Browser approval failed.");
+      remoteUpdateToken = "";
+      pairStatus.textContent = "Browser approved. Use Check for Updates above.";
+      updateNotice("Browser approved. Use Check for Updates.");
+    } catch (error) { pairStatus.textContent = error.message; }
+    finally { pair.disabled = false; }
+  });
+  const create = document.getElementById("tailscale-pair-create");
+  const revoke = document.getElementById("tailscale-pair-revoke");
+  const output = document.getElementById("tailscale-pair-output");
+  const issuerStatus = document.getElementById("tailscale-pair-issuer-status");
+  async function managePairing(path) {
+    create.disabled = revoke.disabled = true;
+    output.hidden = true;
+    output.value = "";
+    try {
+      const data = await updatePost(path);
+      if (data.code) {
+        output.value = data.code;
+        output.hidden = false;
+        output.select();
+        issuerStatus.textContent = "Copy this code into Pair this browser. It expires in 10 minutes.";
+      } else {
+        issuerStatus.textContent = "Paired browser approval revoked.";
+      }
+    } catch (error) { issuerStatus.textContent = error.message; }
+    finally { create.disabled = revoke.disabled = false; }
+  }
+  create.addEventListener("click", () => managePairing("/api/updates/pair/code"));
+  revoke.addEventListener("click", () => managePairing("/api/updates/pair/revoke"));
 }
 const remoteSetup = document.querySelector("#tailscale-update-setup");
 const remoteLogin = document.querySelector("#tailscale-update-login");
