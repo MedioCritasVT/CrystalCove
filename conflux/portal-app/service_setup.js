@@ -1,4 +1,39 @@
 "use strict";
+
+// Links are separate from installation and registration. A remote browser's
+// loopback is not the media host, and a local Serve config is not proof that a
+// named route is approved. Reuse the directory on the current private origin.
+async function showPortalMediaDirectory() {
+  const local = document.getElementById("media-service-local");
+  const remote = document.getElementById("media-service-remote");
+  const status = document.getElementById("media-service-directory-status");
+  const link = document.getElementById("media-service-private-link");
+  if (!local || !remote || !status || !link) return;
+  link.hidden = true;
+  const location = window.location;
+  if (location.hostname === "127.0.0.1") {
+    local.hidden = false;
+    return;
+  }
+  remote.hidden = false;
+  status.textContent = "Open the Portal on the media host for local links, or use Tailscale for approved remote services.";
+  if (location.protocol !== "https:" || !location.hostname.endsWith(".ts.net")) return;
+  try {
+    const response = await fetch("/media-services", {
+      credentials:"omit", redirect:"error", cache:"no-store"
+    });
+    if (response.ok && response.headers.get("content-type")?.startsWith("text/html") &&
+        /<title>Conflux Portal [|] Media Services<\/title>/i.test(await response.text())) {
+      link.hidden = false;
+      status.textContent = "Open the saved private links for this Portal. The media host and service must be online.";
+      return;
+    }
+  } catch {}
+  status.textContent = "This Portal doesn't have a private link page. Find approved services in the Tailscale dashboard.";
+}
+document.querySelectorAll('[data-page="service-setup"], [data-go="service-setup"]').forEach(control => {
+  control.addEventListener("click", showPortalMediaDirectory, {once:true});
+});
 function appendPortalSetupCommand(parent, command) {
   const pre = document.createElement("pre"), code = document.createElement("code");
   code.textContent = command; pre.append(code); parent.append(pre);
