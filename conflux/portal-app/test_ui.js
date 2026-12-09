@@ -357,58 +357,61 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
 async function verifyMediaEntries() {
   const script = fs.readFileSync("service_setup.js", "utf8");
-  for (const [hostname, protocol, response, expected] of [
-    ["127.0.0.1", "http:", {directory:"https://portal.example.ts.net/media-services"}, "local-private"],
-    ["127.0.0.1", "http:", {directory:null}, "local"],
-    ["127.0.0.1", "http:", {directory:"https://unexpected.example.invalid/media-services"}, "local"],
-    ["portal.example.invalid", "https:", null, "none"],
-    ["portal.example.ts.net", "https:", {ok:false}, "none"],
-    ["portal.example.ts.net", "https:", {ok:true, title:"Another app"}, "none"],
-    ["portal.example.ts.net", "https:", {ok:true, title:"Conflux Portal | Media Services"}, "private"]
+  const apps = Object.fromEntries(
+    Object.entries({jellyfin:8096, kavita:5000, navidrome:4533, immich:2283, searxng:8888})
+      .map(([id, port]) => [id, "https://media.example.ts.net:" + port + "/"]));
+  const directory = "https://portal.example.ts.net/media-services";
+  for (const [hostname, protocol, response, active, showSaved] of [
+    ["127.0.0.1", "http:", {apps, url:directory}, 5, false],
+    ["portal.example.ts.net", "https:", {apps, url:directory}, 5, false],
+    ["127.0.0.1", "http:", {apps:{}, url:null}, 0, false],
+    ["another.example.invalid", "https:", null, 0, false],
+    ["portal.example.ts.net", "https:", {apps:{jellyfin:"http://127.0.0.1:8096/"}, url:directory}, 0, true]
   ]) {
     const elements = Object.fromEntries([
-      "media-service-local", "media-service-remote", "media-service-directory-status", "media-service-private-link"
-    ].map(id => [id, {hidden:true, textContent:""}]));
+      "media-service-local", "media-service-directory-status", "media-service-private-link",
+      ...Object.keys(apps).map(id => "media-open-" + id)
+    ].map(id => [id, {hidden:true, textContent:"", removeAttribute(name) {
+      assert.equal(name, "aria-disabled");
+      this.enabled = true;
+    }}]));
     let openMedia;
     let fetched = false;
     vm.runInNewContext(script, {
       document: {
         getElementById: id => elements[id],
-        querySelectorAll: selector => {
-          if (selector.startsWith('[data-page="service-setup"]')) {
-            return [{addEventListener: (event, callback) => {
-              assert.equal(event, "click");
-              openMedia = callback;
-            }}];
-          }
-          return [];
-        }
+        querySelectorAll: selector => selector.startsWith('[data-page="service-setup"]')
+          ? [{addEventListener: (event, callback) => {
+            assert.equal(event, "click");
+            openMedia = callback;
+          }}] : []
       },
       window: {location:{hostname,protocol}},
       URL,
       fetch: async (url, options) => {
         fetched = true;
-        if (hostname === "127.0.0.1") {
-          assert.equal(url, "/api/services/directory");
-          return {ok:true, json:async () => ({url:response.directory})};
-        }
-        assert.equal(url, "/media-services");
+        assert.equal(url, "/api/services/links");
         assert.equal(options.redirect, "error");
-        assert.equal(options.credentials, "omit");
-        return {
-          ok:response.ok, headers:{get: () => "text/html; charset=utf-8"},
-          text: async () => "<title>" + response.title + "</title>"
-        };
+        return {ok:true, json:async () => response};
       }
     });
-    assert.equal(fetched, false, "no directory fetch on Portal startup");
+    assert.equal(fetched, false, "no service discovery on Portal startup");
     await openMedia();
     assert.equal(fetched, response !== null);
-    assert.equal(!elements["media-service-local"].hidden, expected.startsWith("local"));
-    assert.equal(elements["media-service-remote"].hidden, false);
-    assert.equal(!elements["media-service-private-link"].hidden, expected.endsWith("private"));
-    if (expected === "local-private") assert.equal(elements["media-service-private-link"].href, response.directory);
+    assert.equal(!elements["media-service-local"].hidden, hostname === "127.0.0.1");
+    assert.equal(!elements["media-service-private-link"].hidden, showSaved);
+    let count = 0;
+    for (const id of Object.keys(apps)) {
+      const button = elements["media-open-" + id];
+      if (button.enabled) {
+        assert.equal(button.href, apps[id]);
+        count++;
+      } else {
+        assert.equal(button.href, undefined);
+      }
+    }
+    assert.equal(count, active);
   }
-  console.log("Media Services checks: local, private directory, missing directory, and unrelated remote host");
+  console.log("Media Services checks: all five direct links on both views, graceful missing links, no remote localhost");
 }
 verifyMediaEntries().catch(err => {console.error(err);process.exitCode=1;});

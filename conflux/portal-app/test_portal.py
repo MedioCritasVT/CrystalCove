@@ -567,6 +567,32 @@ class PortalSmokeTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("/api/services/install", script)
 
+    def test_private_media_links_do_not_enable_remote_admin(self):
+        links = {"url": None, "apps": {"jellyfin": "https://media.example.ts.net:8096/"}}
+        route = self.base + "/api/services/links"
+        remote_host = "portal.example.ts.net"
+        with mock.patch.object(portal.tailscale_media, "portal_media_links", return_value=links) as discover:
+            _, body = self.get("/api/services/links")
+            self.assertEqual(json.loads(body), links)
+            discover.assert_called_once_with(self.server.server_port, None)
+            remote = Request(route, headers={"Host": remote_host})
+            with urlopen(remote, timeout=3) as response:
+                self.assertEqual(json.load(response), links)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            discover.assert_called_with(self.server.server_port, remote_host)
+            external = Request(route, headers={"Host": "unrelated.example.invalid"})
+            with self.assertRaises(HTTPError) as error:
+                urlopen(external, timeout=3)
+            self.assertEqual(error.exception.code, 403)
+
+        for path in ("/api/services/install", "/api/services/tailscale/register"):
+            remote = Request(self.base + path, data=b"{}", method="POST",
+                             headers={"Host": remote_host, "Origin": "https://" + remote_host,
+                                      "Content-Type": "application/json", "X-Conflux-Token": portal.TOKEN})
+            with self.assertRaises(HTTPError) as error:
+                urlopen(remote, timeout=3)
+            self.assertEqual(error.exception.code, 403)
+
     def test_mirror_install_needs_authenticated_local_approval(self):
         unauthorized = Request(self.base + "/api/services/install",
                                data=b'{}', method="POST",

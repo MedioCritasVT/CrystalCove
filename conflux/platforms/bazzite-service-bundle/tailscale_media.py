@@ -48,14 +48,14 @@ def _command(app):
             "--https=443", "http://127.0.0.1:" + str(APPS[app]))
 
 
-def _host():
+def _host(*, require_tag=True):
     if not shutil.which("tailscale"):
         raise RuntimeError("Tailscale is missing on this host.")
     status = _json("status", "--json")
     if not isinstance(status, dict) or status.get("BackendState") != "Running":
         raise RuntimeError("Connect this computer to Tailscale first.")
     node = status.get("Self")
-    if not isinstance(node, dict) or not isinstance(node.get("Tags"), list) or not node["Tags"]:
+    if require_tag and (not isinstance(node, dict) or not isinstance(node.get("Tags"), list) or not node["Tags"]):
         raise RuntimeError("Tailscale Services requires a tagged host. Check this computer under Machines in the Tailscale admin console.")
     tailnet = status.get("CurrentTailnet")
     suffix = tailnet.get("MagicDNSSuffix") if isinstance(tailnet, dict) else None
@@ -65,34 +65,60 @@ def _host():
     return suffix
 
 
-def portal_directory_url(port):
-    """Find an existing private directory on the same Serve route as Portal."""
+def portal_media_links(port, portal_host=None):
+    """Read fixed app links from private HTTPS routes owned by this Serve host."""
+    empty = {"url": None, "apps": {}}
     try:
-        suffix = _host()
         config = _json("serve", "status", "--json") or {}
-        private = config.get("Services") or {}
+        if not (config.get("Web") or config.get("Services")):
+            return empty
+        suffix = _host(require_tag=False)
         public = config.get("AllowFunnel") or {}
-        root = f"http://127.0.0.1:{port}"
-        for service in [*private.values(), config]:
-            for socket_name, web in (service.get("Web") or {}).items():
-                hostname, sep, socket_port = socket_name.rpartition(":")
-                if (not sep or not socket_port.isdecimal() or not 1 <= int(socket_port) <= 65535
-                        or not hostname.endswith("." + suffix)
+        routes = []
+        # Use device HTTPS routes first. A named registration may still be pending.
+        for service in [config, *(config.get("Services") or {}).values()]:
+            for socket_name, web in sorted((service.get("Web") or {}).items()):
+                hostname, sep, tls_port = socket_name.rpartition(":")
+                if (not sep or not re.fullmatch(r"[0-9]{1,5}", tls_port)
+                        or not 1 <= int(tls_port) <= 65535
                         or not re.fullmatch(r"[a-z0-9-]+\." + re.escape(suffix), hostname)
                         or public.get(socket_name) or (service.get("AllowFunnel") or {}).get(socket_name)
-                        or (service.get("TCP") or {}).get(socket_port, {}).get("HTTPS") is not True):
+                        or (service.get("TCP") or {}).get(tls_port, {}).get("HTTPS") is not True):
                     continue
                 handlers = web.get("Handlers") or {}
-                if (handlers.get("/", {}).get("Proxy") in (root, root + "/")
-                        and any(isinstance(handlers.get(path), dict) and
-                                (handlers[path].get("Path") or handlers[path].get("Proxy"))
-                                for path in ("/media-services", "/media-services/"))):
-                    path = "/media-services" if handlers.get("/media-services") else "/media-services/"
-                    authority = hostname if socket_port == "443" else socket_name
-                    return "https://" + authority + path
+                authority = hostname if tls_port == "443" else socket_name
+                routes.append((authority, socket_name, handlers))
+        root = f"http://127.0.0.1:{port}"
+        portals = [(authority, handlers) for authority, socket_name, handlers in routes
+                   if handlers.get("/", {}).get("Proxy") in (root, root + "/")
+                   and (portal_host is None or portal_host in (authority, socket_name))]
+        if portal_host is not None and not portals:
+            return empty
+
+        directory = None
+        for authority, handlers in portals:
+            for path in ("/media-services", "/media-services/"):
+                handler = handlers.get(path) or {}
+                if handler.get("Path") or handler.get("Proxy"):
+                    directory = "https://" + authority + path
+                    break
+            if directory:
+                break
+        apps = {}
+        for authority, _, handlers in routes:
+            proxy = handlers.get("/", {}).get("Proxy")
+            for app, backend_port in APPS.items():
+                target = f"http://127.0.0.1:{backend_port}"
+                if proxy in (target, target + "/"):
+                    apps.setdefault(app, "https://" + authority + "/")
+        return {"url": directory, "apps": apps}
     except (RuntimeError, AttributeError, TypeError, ValueError):
-        pass
-    return None
+        return empty
+
+
+def portal_directory_url(port):
+    """The existing directory link remains a fallback for older setups."""
+    return portal_media_links(port)["url"]
 
 
 def _mapping(service, hostname, target):

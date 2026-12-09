@@ -437,6 +437,18 @@ class Handler(BaseHTTPRequestHandler):
         if route in ("/apps/atelier", "/apps/ledger"):
             file = "atelier.html" if route == "/apps/atelier" else "ledger.html"
             return self.serve_file(ROOT / "apps" / file, "text/html; charset=utf-8")
+        if route == "/api/services/links":
+            host = self.headers.get("Host", "")
+            if self.client_address[0] != "127.0.0.1":
+                return self.respond(403, {"error": "Use Portal on its host or through its private Tailscale address."})
+            local = (host == "127.0.0.1:" + str(self.server.server_port)
+                     and "Tailscale-User-Login" not in self.headers
+                     and "X-Forwarded-Host" not in self.headers)
+            if not local and not re.fullmatch(r"[a-z0-9-]+\.[a-z0-9-]+\.ts\.net(?::[0-9]{1,5})?", host):
+                return self.respond(403, {"error": "This is not a configured private Tailscale Portal address."})
+            links = (tailscale_media.portal_media_links(self.server.server_port, None if local else host)
+                     if tailscale_media else {"url": None, "apps": {}})
+            return self.respond(200, links)
         if route == "/api/services/directory":
             if (self.client_address[0] != "127.0.0.1" or
                     self.headers.get("Host") != "127.0.0.1:" + str(self.server.server_port) or

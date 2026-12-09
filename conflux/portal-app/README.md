@@ -206,6 +206,16 @@ The local Portal sidebar includes **Media Mirror Setup**. On a Bazzite desktop, 
 
 **Read the full [Bazzite mirror installer/backup README](../platforms/bazzite-service-bundle/README.md) before installation.** This is source/CI-verified but not yet acceptance-tested on a live Bazzite host. Service management is available only when browsing the desktop's `http://127.0.0.1:8765`; remote Tailscale Portal views cannot invoke the installer. Updating the Portal code does not update container images or operating-system packages.
 
+### Open the same media apps on the host or over Tailscale
+
+**Media Services** displays Jellyfin, Kavita, Navidrome, Immich, and SearXNG
+in the same order in the local and Tailscale views. The buttons use existing
+private HTTPS Serve routes for those apps, preferring direct device routes to
+named routes. The Portal does not create routes or assume a named route is
+approved. Unconfigured buttons have no link; the host-only fallback can still
+open apps locally. Private link discovery does not change installation,
+storage, login, or Tailscale administration controls.
+
 ## Updating existing Bazzite media mounts without reinstalling
 
 After `Updates & Setup → Check for Updates → Update → Relaunch`, the **Media Mirror Setup** room also offers **Use an external drive — update existing services**. This is a separate opt-in step for users who have already installed the Jellyfin, Kavita or Navidrome Quadlets.
