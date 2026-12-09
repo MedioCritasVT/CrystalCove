@@ -409,6 +409,24 @@ const updatesStatus = document.querySelector("#updates-status");
 const updatesDetails = document.querySelector("#updates-details");
 const desktopInstall = document.querySelector("#desktop-install");
 const desktopStatus = document.querySelector("#desktop-status");
+const desktopExport = document.querySelector("#desktop-export");
+if (desktopExport) {
+  if (window.location.hostname !== "127.0.0.1") desktopExport.disabled = true;
+  desktopExport.addEventListener("click", async () => {
+    if (window.location.hostname !== "127.0.0.1") return;
+    desktopExport.disabled = true;
+    try {
+      const data = await post("/api/desktop/export", {});
+      desktopStatus.textContent = "Created " + data.desktop_entry +
+        ". Open that folder in Dolphin and drag Conflux Portal.desktop to your desktop. " +
+        "If KDE asks whether to trust the launcher, confirm only for this file.";
+    } catch (error) {
+      desktopStatus.textContent = "Could not create the launcher: " + error.message;
+    } finally {
+      desktopExport.disabled = false;
+    }
+  });
+}
 function updateNotice(message, error = false) {
   updatesStatus.textContent = message;
   updatesStatus.dataset.error = error ? "true" : "false";

@@ -625,8 +625,8 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
 </section>
 
 <section class="panel" id="service-setup" hidden>
-  <div class="room-hero"><div class="room-words"><div class="eyebrow">Bazzite · Private media mirror</div><h2>Media Mirror Setup</h2><p class="lead">Install three separate, rootless media services on Bazzite after a prerequisite check and your approval. This does not migrate the CachyOS server, import libraries, or expose anything to the internet.</p></div><aside class="room-companions" id="room-companion-service-setup" data-room="service-setup" aria-label="Node companions for service setup"></aside></div>
-  <p class="status-line"><strong>First candidate:</strong> Jellyfin, Kavita, and Navidrome only. This creates fresh empty local media and state folders; installation may pull container images and start three services. Immich and SearXNG require separate review. No automatic backup, media copy, Tailscale routing, or image updating is performed.</p>
+  <div class="room-hero"><div class="room-words"><div class="eyebrow">Bazzite and CachyOS · Private media mirror</div><h2>Media Mirror Setup</h2><p class="lead">Install three separate, rootless media services on Bazzite or CachyOS after a prerequisite check and your approval. This does not migrate a server, import existing libraries, or expose anything to the internet.</p></div><aside class="room-companions" id="room-companion-service-setup" data-room="service-setup" aria-label="Node companions for service setup"></aside></div>
+  <p class="status-line"><strong>Media bundle:</strong> Jellyfin, Kavita, and Navidrome start with empty local libraries. Immich and SearXNG are separate choices below. No installation copies existing media, enables remote access, or sets up backups.</p>
   <h3>Service ports</h3>
   <p>These are loopback-only local ports. The optional Tailscale HTTPS ports are suggested for later manual private routing.</p>
   <div class="mirror-table-wrap"><table><thead><tr><th>Service</th><th>Local URL</th><th>Optional Tailscale HTTPS</th></tr></thead><tbody>
@@ -636,27 +636,27 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
   </tbody></table></div>
   <div class="download-panel">
     <h3>Inspect, review, install</h3>
-    <p>Start with a read-only Bazzite check. The install button stays disabled until the requirements pass and you review the plan.</p>
-    <button class="action" id="mirror-check" type="button">1 · Check Bazzite dependencies</button>
+    <p>Start with a read-only dependency check. The install button stays disabled until the requirements pass and you review the plan.</p>
+    <button class="action" id="mirror-check" type="button">1 · Check media dependencies</button>
     <div id="mirror-report" class="mirror-report" aria-live="polite"></div>
     <label class="mirror-confirm"><input id="mirror-approve" type="checkbox"><span>I approve a fresh, separate mirror installation, without changing or copying existing libraries.</span></label>
     <p><button class="action secondary" id="mirror-install" type="button" disabled>2 · Install new services</button></p>
-    <p id="mirror-status" class="status-line" role="status" aria-live="polite">Not checked. Installer controls require the Bazzite desktop Portal at http://127.0.0.1:8765, not a Tailscale browser session.</p>
+    <p id="mirror-status" class="status-line" role="status" aria-live="polite">Not checked. Installer controls require the local Portal at http://127.0.0.1:8765, not a Tailscale browser session.</p>
   </div>
 <div class="download-panel" aria-label="First-run guide to media library folders">
     <h3>First run: add media without entering a container</h3>
-    <p>The installer creates empty folders on Bazzite and mounts them into the services. Open <strong>Dolphin</strong>, press <code>Ctrl+L</code>, paste the host folder shown below, then <strong>copy</strong> a few files there. In the service's library picker, choose the shorter path that the container sees.</p>
-    <div class="mirror-table-wrap"><table><thead><tr><th>Application</th><th>Folder on Bazzite</th><th>Inside container</th></tr></thead><tbody>
+    <p>The installer creates empty folders on this computer and mounts them into the services. Open <strong>Dolphin</strong>, press <code>Ctrl+L</code>, paste the host folder shown below, then <strong>copy</strong> a few files there. In the service's library picker, choose the shorter path that the container sees.</p>
+    <div class="mirror-table-wrap"><table><thead><tr><th>Application</th><th>Folder on this computer</th><th>Inside container</th></tr></thead><tbody>
       <tr><td>Jellyfin</td><td><code>~/.local/share/conflux-media-mirror/media/video</code></td><td><code>/media</code></td></tr>
       <tr><td>Navidrome</td><td><code>~/.local/share/conflux-media-mirror/media/music</code></td><td><code>/music</code></td></tr>
       <tr><td>Kavita · Books</td><td><code>~/.local/share/conflux-media-mirror/media/books</code></td><td><code>/books</code></td></tr>
       <tr><td>Kavita · Comics</td><td><code>~/.local/share/conflux-media-mirror/media/comics</code></td><td><code>/comics</code></td></tr>
       <tr><td>Kavita · Manga</td><td><code>~/.local/share/conflux-media-mirror/media/manga</code></td><td><code>/manga</code></td></tr>
     </tbody></table></div>
-    <p>For separate Jellyfin libraries, create <code>Movies</code> and <code>Shows</code> under the Bazzite <code>media/video</code> folder. In Jellyfin select <code>/media/Movies</code> or <code>/media/Shows</code>. Navidrome scans <code>/music</code>; in Kavita, use <strong>Admin → Libraries → Add Library</strong> and select <code>/books</code>, <code>/comics</code> or <code>/manga</code>.</p>
+    <p>For separate Jellyfin libraries, create <code>Movies</code> and <code>Shows</code> under the local <code>media/video</code> folder. In Jellyfin select <code>/media/Movies</code> or <code>/media/Shows</code>. Navidrome scans <code>/music</code>; in Kavita, use <strong>Admin → Libraries → Add Library</strong> and select <code>/books</code>, <code>/comics</code> or <code>/manga</code>.</p>
     <p class="theme-note">Do not use <code>sudo</code>, <code>podman cp</code>, or broad permissions like <code>chmod 777</code>. Copy a small test file first. These read-only media mounts protect the source files, but <strong>they are not automatic backups</strong>.</p>
     <h3>Jellyfin account wizard interrupted?</h3>
-    <p>Open <code>http://127.0.0.1:8096/web/</code> on Bazzite, use <code>Ctrl+Shift+R</code>, then either sign in with the account already created or finish the remaining wizard steps. Try a Firefox private window if the screen stays stuck. The library step can be skipped and completed later.</p>
+    <p>Open <code>http://127.0.0.1:8096/web/</code> on the media host, use <code>Ctrl+Shift+R</code>, then either sign in with the account already created or finish the remaining wizard steps. Try a Firefox private window if the screen stays stuck. The library step can be skipped and completed later.</p>
     <p>If it still won't proceed, inspect <code>systemctl --user status conflux-media-jellyfin.service --no-pager</code> and <code>journalctl --user -u conflux-media-jellyfin.service -n 60 --no-pager</code>, then check the exact error before changing anything. <strong>Do not delete Jellyfin's configuration or database.</strong></p>
     <p><a href="https://github.com/MedioCritasVT/CrystalCove/blob/main/conflux/platforms/bazzite-service-bundle/README.md" target="_blank" rel="noopener noreferrer">Detailed first-run, Jellyfin recovery and backup instructions <span class="external-glyph" aria-hidden="true">↗</span></a></p>
   </div>
@@ -668,7 +668,7 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
       <select id="mirror-storage-service"><option value="jellyfin">Jellyfin · 8096</option><option value="kavita">Kavita · 5000</option><option value="navidrome">Navidrome · 4533</option></select>
       <label for="mirror-storage-target">Container library path</label>
       <select id="mirror-storage-target"><option value="/media">/media · Jellyfin videos</option></select>
-      <label for="mirror-storage-folder">Mounted external folder on Bazzite</label>
+      <label for="mirror-storage-folder">Mounted external folder</label>
       <div class="row-actions">
         <input id="mirror-storage-folder" type="text" placeholder="/run/media/your-user/MediaDrive/Movies" autocomplete="off" spellcheck="false" aria-describedby="mirror-storage-help">
         <button id="mirror-storage-browse" class="action secondary" type="button">Choose folder…</button>
@@ -678,20 +678,41 @@ body[data-view="tour"]{--ambient:var(--blue);--ambient2:var(--violet)}
       <div id="mirror-storage-preview" class="mirror-report" aria-live="polite"></div>
       <label class="mirror-confirm"><input id="mirror-storage-approve" type="checkbox"><span>I have reviewed the current path, new path, and possible selected-service restart. Preserve all application state and existing media.</span></label>
       <button class="action secondary" id="mirror-storage-apply" type="button" disabled>2 · Apply to existing service</button>
-      <p id="mirror-storage-status" class="status-line" role="status" aria-live="polite">No change scheduled. Choose a mounted folder and preview it on your local Bazzite desktop.</p>
+      <p id="mirror-storage-status" class="status-line" role="status" aria-live="polite">No change scheduled. Choose a mounted folder and preview it on the computer hosting the service.</p>
     </div>
     <p class="theme-note"><strong>Storage safety:</strong> only the selected media `Volume=` is changed; the old source folder is not deleted. The update uses a read-only mount without recursive SELinux relabeling; on some external filesystems SELinux or permissions may still prevent container access. Check a sample file before considering the update successful. The update does not make media redundant or migrate the container's cache/state off your nearly full internal disk.</p>
   </div>
-  <h3>Tailscale access — separate opt-in</h3>
-  <p>After completing each service's local account setup, optionally enable private access using Tailscale Serve. These example commands are <strong>never run by this installer</strong>:</p>
-  <pre class="mirror-code"><code>tailscale serve --bg --https=8443 8096    # Jellyfin
-tailscale serve --bg --https=8444 5000    # Kavita
-tailscale serve --bg --https=8445 4533    # Navidrome
-tailscale serve status                      # Inspect routes</code></pre>
-  <p class="theme-note">From a device in your tailnet, use the actual Serve URLs shown by Tailscale, e.g. <code>https://BAZZITE-DEVICE.TAILNET.ts.net:8443</code>. Confirm HTTPS certificates and tailnet access rules; do not use Funnel.</p>
+  <div class="download-panel" id="mirror-addon-setup">
+    <h3>Optional services</h3>
+    <p>Install only the one you choose. Each has its own dependency check, state and approval.</p>
+    <label for="addon-app">Optional app</label>
+    <select id="addon-app"><option value="immich">Immich · photos and video · 2283</option>
+      <option value="searxng">SearXNG · private search · 8888</option></select>
+    <p><button class="action" id="addon-check" type="button">Check selected app</button></p>
+    <div class="mirror-report" id="addon-report" aria-live="polite"></div>
+    <label class="mirror-confirm"><input type="checkbox" id="addon-approve"><span>I approve a new, separate installation of this app.</span></label>
+    <p><button class="action secondary" id="addon-install" type="button" disabled>Download and start selected app</button></p>
+    <p class="status-line" id="addon-status" role="status"></p>
+  </div>
+  <div class="download-panel" id="mirror-named-services">
+    <h3>Named Tailscale Services</h3>
+    <p>After setting up an app locally, register this computer as the host of its named private service. Define the name first in the <a href="https://console.tailscale.com/admin/services" target="_blank" rel="noopener noreferrer">Tailscale Services dashboard</a> with endpoint <code>tcp:443</code>. Tailscale may require host approval there. Portal does not change device tags or who can access your network.</p>
+    <label for="named-service-app">App to register</label>
+    <select id="named-service-app"><option value="jellyfin">Jellyfin · conflux-jellyfin</option>
+      <option value="kavita">Kavita · conflux-kavita</option>
+      <option value="navidrome">Navidrome · conflux-navidrome</option>
+      <option value="immich">Immich · conflux-immich</option>
+      <option value="searxng">SearXNG · conflux-searxng</option></select>
+    <label class="mirror-confirm"><input type="checkbox" id="named-service-ready"><span>I finished local account setup where applicable and reviewed who can reach this service in Tailscale.</span></label>
+    <p><button class="action" id="named-service-check" type="button">Check named registration</button>
+      <button class="action secondary" id="named-service-apply" type="button" disabled>Advertise this host</button></p>
+    <div class="mirror-report" id="named-service-report" aria-live="polite"></div>
+    <p class="status-line" id="named-service-status" role="status"></p>
+    <p class="theme-note">SearXNG does not provide a sign-in screen. Register it only if your tailnet policy limits it to the intended users. No Funnel or public access.</p>
+  </div>
   <h3>Backups and updates</h3>
   <p>The bundle includes a manual, stop-first tool to archive its new application state into a private backup folder. It does not back up media, copy existing CachyOS records, or create redundant media automatically. Updating the Portal, Bazzite, or individual container images are three distinct operations.</p>
-  <p><a href="https://github.com/MedioCritasVT/CrystalCove/blob/main/conflux/platforms/bazzite-service-bundle/README.md" target="_blank" rel="noopener noreferrer">Read the complete Bazzite installer and backup README <span class="external-glyph" aria-hidden="true">↗</span></a></p>
+  <p><a href="https://github.com/MedioCritasVT/CrystalCove/blob/main/conflux/platforms/bazzite-service-bundle/README.md" target="_blank" rel="noopener noreferrer">Read the media installer and backup README <span class="external-glyph" aria-hidden="true">↗</span></a></p>
 </section>
 <section class="panel" id="discovery" hidden>
   <div class="room-hero"><div class="room-words"><div class="eyebrow">Local project index</div><h2>Discovery</h2><p class="lead">Find your work by project or filename, not by remembering where it lives.</p></div><aside class="room-companions" id="room-companion-discovery" data-room="discovery" aria-label="Node companions for this section"></aside></div>
@@ -940,6 +961,7 @@ tailscale serve status                      # Inspect routes</code></pre>
   <h3>Open Conflux from your Applications menu</h3>
   <p>Install a shortcut for your current Linux user. Afterward, use your desktop's app search to open Conflux Portal. It starts the local service or reuses the one already running, then opens Firefox or your default browser.</p>
   <button class="action" id="desktop-install" type="button">Add to Applications Menu</button>
+  <button class="action secondary" id="desktop-export" type="button">Create drag-to-desktop launcher</button>
   <p id="desktop-status" role="status" aria-live="polite">No system-wide install, administrator password, or root permissions needed.</p>
   <p class="theme-note">This development version updates its existing Git checkout. It does not install or update the separately distributed Unreal game archives.</p>
 </div>

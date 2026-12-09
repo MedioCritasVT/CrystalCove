@@ -7,6 +7,16 @@ CACHY = {"ID": "cachyos", "PRETTY_NAME": "CachyOS", "ID_LIKE": "arch"}
 OTHER = {"ID": "fedora", "PRETTY_NAME": "Fedora Linux"}
 
 class PreflightTests(unittest.TestCase):
+    def test_media_mirror_proposes_only_podman_and_one_dialog(self):
+        report = tool.inspect("media-mirror", distro={"ID":"cachyos"},
+                                 installed=set(), binaries={"systemctl"})
+        self.assertEqual(report["missing_required_packages"], ["kdialog", "podman"])
+        self.assertEqual(report["suggested_install_command_NOT_EXECUTED"],
+                         "sudo pacman -Syu --needed kdialog podman")
+        ready = tool.inspect("media-mirror", distro={"ID":"cachyos"},
+                                installed=set(), binaries={"systemctl","podman","zenity"})
+        self.assertIsNone(ready["suggested_install_command_NOT_EXECUTED"])
+
     def test_static_portal_plan_only_missing_required(self):
         report = tool.inspect("static-portal", distro=CACHY,
             installed={"python", "git", "podman"},

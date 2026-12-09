@@ -31,11 +31,22 @@
   }
   function render(data) {
     output.replaceChildren();
-    add(output, "h3", "Bazzite system inspection");
+    add(output, "h3", "Media service requirements");
     add(output, "p", "Host: " + data.host);
     const checks = add(output, "ul", "");
     for (const [key,value] of Object.entries(data.checks || {}))
       add(checks, "li", key.replaceAll("_", " ") + ": " + (value ? "ready" : "needs attention"));
+    const deps = data.dependency_plan;
+    if (!data.platform) {
+      add(output, "p", "This installer supports Bazzite and CachyOS.");
+    } else if (deps && deps.suggested_install_command_NOT_EXECUTED) {
+      add(output, "p", "Missing CachyOS packages: " + deps.missing_required_packages.join(", "));
+      add(output, "p", "Review and run this in Konsole on this computer, then check again. Pacman may also update installed packages. Portal won’t run it for you.");
+      add(add(output, "pre", ""), "code", deps.suggested_install_command_NOT_EXECUTED);
+    }
+    if (data.platform === "cachyos" && data.checks.podman && !data.checks.user_quadlet) {
+      add(output, "p", "Podman is installed, but its user Quadlet generator isn’t available. Check the Podman package before installing services.");
+    }
     const ports = add(output, "ul", "");
     for (const [name,service] of Object.entries(data.services || {}))
       add(ports, "li", name + ": " + service.local_url +
@@ -47,7 +58,7 @@
   }
   if (!local) {
     check.disabled = true; reset();
-    message("View-only over Tailscale. Open http://127.0.0.1:8765 on the Bazzite desktop to install.");
+    message("View-only over Tailscale. Open http://127.0.0.1:8765 on the computer hosting the services to install.");
     return;
   }
   check.addEventListener("click", async () => {
@@ -68,7 +79,7 @@
   install.addEventListener("click", async () => {
     if (!token || !approve.checked || !local) return;
     const selected = token; reset(); check.disabled = true;
-    message("A second confirmation will appear on the Bazzite desktop. Approve it only if you are ready to download and start NEW services.");
+    message("A second confirmation will appear on this computer. Approve it only if you are ready to download and start NEW services.");
     try {
       const result = await call("/api/services/install", {
         plan_token:selected, explicit_confirmation:"INSTALL NEW BAZZITE MIRROR"
@@ -147,13 +158,13 @@
     for (const control of [service,target,folder,browse,review,approve,apply]) {
       control.disabled = true;
     }
-    say("Storage changes are available only at http://127.0.0.1:8765 on the Bazzite desktop.");
+    say("Storage changes are available only at http://127.0.0.1:8765 on the computer hosting the services.");
     return;
   }
   browse.addEventListener("click", async () => {
     reset();
     browse.disabled = true;
-    say("Choose a directory in the native Bazzite folder picker...");
+    say("Choose a directory in the native folder picker...");
     try {
       const data = await request("/api/services/storage/browse", {});
       if (!data.cancelled && data.folder) {
@@ -197,7 +208,7 @@
     const selected = planToken;
     reset();
     review.disabled = true;
-    say("Confirm this exact mount change in the native Bazzite desktop dialog.");
+    say("Confirm this exact mount change in the native desktop dialog.");
     try {
       const result = await request("/api/services/storage/apply", {
         plan_token:selected, explicit_confirmation:"APPLY READ-ONLY MEDIA MOUNT"
@@ -214,4 +225,133 @@
       say("Update stopped: " + err.message + " Check logs and try a fresh preview.");
     } finally { review.disabled = false; }
   });
+})();
+
+/* Optional add-ons and named service advertisements are distinct, opt-in actions. */
+(() => {
+  const get = id => document.getElementById(id);
+  const addon = ["app", "check", "report", "approve", "install", "status"].map(k => get("addon-" + k));
+  const named = ["app", "check", "report", "ready", "apply", "status"].map(k => get("named-service-" + k));
+  const local = window.location.hostname === "127.0.0.1";
+  function row(parent, tag, value) {
+    const el = document.createElement(tag);
+    el.textContent = String(value);
+    parent.append(el);
+    return el;
+  }
+  function notice(el, text) { el.textContent = text; }
+  async function call(route, body) {
+    const session = await fetch("/api/status", {cache:"no-store"});
+    if (!session.ok) throw Error("Local Portal session unavailable.");
+    const data = await session.json();
+    const resp = await fetch("/api/services/" + route, {
+      method:"POST", headers:{"Content-Type":"application/json", "X-Conflux-Token":data.launch_token},
+      body:JSON.stringify(body),
+    });
+    const info = await resp.json();
+    if (!resp.ok) throw Error(info.error || "Request declined.");
+    return info;
+  }
+  function details(out, data) {
+    out.replaceChildren();
+    if (data.host) row(out, "p", "Host: " + data.host);
+    if (data.local_url) row(out, "p", "Local app: " + data.local_url);
+    for (const [name, service] of Object.entries(data.services || {})) {
+      const url = service.local_url || service.url;
+      if (url) row(out, "p", name + ": " + url);
+    }
+    if (data.service) row(out, "p", "Named service: " + data.service);
+    if (data.release) row(out, "p", "Release: " + data.release);
+    for (const key of ["detail", "requirements", "guidance", "warning"]) {
+      for (const value of [].concat(data[key] || [])) row(out, "p", value);
+    }
+    if (data.checks) {
+      const list = row(out, "ul", "");
+      for (const [key, value] of Object.entries(data.checks))
+        row(list, "li", key.replaceAll("_"," ") + ": " + (value ? "ready" : "needs attention"));
+    }
+    if (data.command) {
+      row(out, "p", "Manual fallback if Portal cannot run Tailscale:");
+      row(row(out, "pre", ""), "code", data.command);
+    }
+  }
+  if (addon.every(Boolean)) {
+    const [select, check, out, approve, apply, status] = addon;
+    let plan = "";
+    const reset = () => { plan = ""; approve.checked = false; apply.disabled = true; };
+    reset();
+    check.disabled = !local;
+    if (!local) notice(status, "Open Portal at 127.0.0.1 on the host to use setup.");
+    select.addEventListener("change", () => { reset(); out.replaceChildren(); notice(status, ""); });
+    approve.addEventListener("change", () => { apply.disabled = !plan || !approve.checked; });
+    check.addEventListener("click", async () => {
+      if (!local) return;
+      reset();
+      check.disabled = select.disabled = true;
+      notice(status, "Checking prerequisites without making changes…");
+      try {
+        const data = await call("addon/check", {app:select.value});
+        details(out, data);
+        plan = data.ready ? (data.plan_token || "") : "";
+        notice(status, plan ? "Review and approve to install this one app." : "Setup is blocked. See the checklist above.");
+      } catch (error) { notice(status, error.message); }
+      finally { check.disabled = select.disabled = false; }
+    });
+    apply.addEventListener("click", async () => {
+      if (!local || !plan || !approve.checked) return;
+      const token = plan;
+      reset();
+      check.disabled = select.disabled = true;
+      notice(status, "Approve on this computer. Image downloads and startup can take a few minutes.");
+      try {
+        const data = await call("addon/install", {app:select.value, plan_token:token,
+          explicit_confirmation:"INSTALL SELECTED ADD-ON"});
+        details(out, data);
+        notice(status, data.ready || data.all_started ? "Local setup completed. Open the app locally to finish any first-run steps." : "Local readiness wasn’t verified. Review the result above.");
+      } catch (error) { notice(status, error.message); }
+      finally { check.disabled = select.disabled = false; }
+    });
+  }
+  if (named.every(Boolean)) {
+    const [select, check, out, ready, apply, status] = named;
+    let plan = "";
+    const reset = () => { plan = ""; apply.disabled = true; };
+    reset();
+    check.disabled = !local || !ready.checked;
+    if (!local) notice(status, "Open Portal at 127.0.0.1 on the host to register a service.");
+    select.addEventListener("change", () => { reset(); out.replaceChildren(); notice(status, ""); });
+    ready.addEventListener("change", () => { reset(); check.disabled = !local || !ready.checked; });
+    check.addEventListener("click", async () => {
+      if (!local || !ready.checked) return;
+      reset();
+      check.disabled = select.disabled = ready.disabled = true;
+      notice(status, "Checking the local app and named route…");
+      try {
+        const data = await call("tailscale/check", {app:select.value, setup_complete:true});
+        details(out, data);
+        plan = data.ready ? (data.plan_token || "") : "";
+        apply.disabled = !plan;
+        notice(status, plan ? "Review the name and register this host." : "Registration is blocked. See the result above.");
+      } catch (error) { notice(status, error.message); }
+      finally { select.disabled = ready.disabled = false; check.disabled = !ready.checked; }
+    });
+    apply.addEventListener("click", async () => {
+      if (!local || !plan || !ready.checked) return;
+      const token = plan;
+      reset();
+      check.disabled = select.disabled = ready.disabled = true;
+      notice(status, "Confirm on this computer to advertise the named service.");
+      try {
+        const data = await call("tailscale/register", {plan_token:token, setup_complete:true,
+          explicit_confirmation:"REGISTER PRIVATE SERVICE"});
+        details(out, data);
+        if (data.url) row(out, "p", "Tailscale URL (test from another tailnet device): " + data.url);
+        notice(status, data.status === "pending_approval" ?
+          "Advertised. Approve this host in the Tailscale Services dashboard." :
+          data.registered ? "Local advertisement verified. Check approval and test from another Tailscale device." :
+          "Advertisement wasn’t verified. Review the result above.");
+      } catch (error) { notice(status, error.message); }
+      finally { select.disabled = ready.disabled = false; check.disabled = !ready.checked; }
+    });
+  }
 })();

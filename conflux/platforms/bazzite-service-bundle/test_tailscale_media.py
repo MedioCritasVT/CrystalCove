@@ -1,0 +1,96 @@
+"""Mocked named-service registration tests. No live Tailscale changes."""
+import subprocess
+import unittest
+from unittest import mock
+
+import tailscale_media as ts
+
+
+HOST = "conflux-jellyfin.test.ts.net"
+TARGET = "http://127.0.0.1:8096"
+SERVICE = "svc:conflux-jellyfin"
+
+
+def fixture(proxy=TARGET):
+    return {"Services": {SERVICE: {
+        "TCP": {"443": {"HTTPS": True}},
+        "Web": {HOST + ":443": {"Handlers": {"/": {"Proxy": proxy}}}},
+    }}}
+
+
+class NamedServicesTests(unittest.TestCase):
+    def setUp(self):
+        ts._plans.clear()
+        self.addCleanup(ts._plans.clear)
+
+    def test_refuses_non_allowlisted_app(self):
+        with self.assertRaises(ValueError):
+            ts.issue_plan("localhost:443")
+
+    def test_conflicts_and_funnel_are_rejected(self):
+        for config in (fixture("http://127.0.0.1:9999"),
+                       {"AllowFunnel": {HOST + ":443": True}},
+                       {"Services": {"svc:unrelated": {}}} | {"Foreground": {"1": fixture()}},
+                       {"Services": "unreadable"}, {"config": fixture()}):
+            with self.subTest(config=config), mock.patch.object(ts, "_json", return_value=config):
+                with self.assertRaises(RuntimeError):
+                    ts._mapping(SERVICE, HOST, TARGET)
+
+    def test_does_not_modify_identical_mapping(self):
+        with mock.patch.object(ts, "_host", return_value="test.ts.net"), \
+             mock.patch.object(ts, "_json", return_value=fixture()), \
+             mock.patch.object(ts, "_listener", return_value=True), \
+             mock.patch.object(ts, "_invoke") as invoke:
+            plan = ts.issue_plan("jellyfin")
+            self.assertTrue(plan["existing"])
+            result = ts.register(plan["plan_token"], setup_complete=True)
+            self.assertEqual(result["status"], "approval_unverified")
+            invoke.assert_not_called()
+
+    def test_recheck_and_report_pending_approval(self):
+        command_result = subprocess.CompletedProcess([], 0, "approval from an admin is required", "")
+        with mock.patch.object(ts, "_host", return_value="test.ts.net"), \
+             mock.patch.object(ts, "_json", side_effect=[{}, {}, fixture()]), \
+             mock.patch.object(ts, "_listener", return_value=True), \
+             mock.patch.object(ts, "_invoke", return_value=command_result) as invoke:
+            plan = ts.issue_plan("jellyfin")
+            with self.assertRaises(ValueError):
+                ts.register(plan["plan_token"])
+            result = ts.register(plan["plan_token"], setup_complete=True)
+            self.assertEqual(result["status"], "pending_approval")
+            self.assertEqual(result["url"], "https://" + HOST + "/")
+            invoke.assert_called_once_with("serve", "--service=" + SERVICE, "--https=443", TARGET)
+            with self.assertRaises(ValueError):
+                ts.register(plan["plan_token"], setup_complete=True)
+
+    def test_dead_local_app_is_not_advertised(self):
+        with mock.patch.object(ts, "_host", return_value="test.ts.net"), \
+             mock.patch.object(ts, "_json", return_value={}), \
+             mock.patch.object(ts, "_listener", return_value=False):
+            plan = ts.issue_plan("jellyfin")
+            self.assertIn("did not answer", plan["detail"])
+            self.assertNotIn("plan_token", plan)
+
+    def test_route_changed_since_check(self):
+        with mock.patch.object(ts, "_host", return_value="test.ts.net"), \
+             mock.patch.object(ts, "_json", side_effect=[{}, fixture()]), \
+             mock.patch.object(ts, "_listener", return_value=True), \
+             mock.patch.object(ts, "_invoke") as invoke:
+            plan = ts.issue_plan("jellyfin")
+            with self.assertRaisesRegex(RuntimeError, "changed since"):
+                ts.register(plan["plan_token"], setup_complete=True)
+            invoke.assert_not_called()
+
+    def test_cli_failed_never_claims_registration(self):
+        command_result = subprocess.CompletedProcess([], 1, "", "access denied")
+        with mock.patch.object(ts, "_host", return_value="test.ts.net"), \
+             mock.patch.object(ts, "_json", return_value={}), \
+             mock.patch.object(ts, "_listener", return_value=True), \
+             mock.patch.object(ts, "_invoke", return_value=command_result):
+            plan = ts.issue_plan("jellyfin")
+            with self.assertRaisesRegex(RuntimeError, "did not confirm"):
+                ts.register(plan["plan_token"], setup_complete=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -617,6 +617,73 @@ class PortalSmokeTest(unittest.TestCase):
             installer.assert_called_once_with(
                 "test-plan", "INSTALL NEW BAZZITE MIRROR")
 
+    def test_optional_installation_routes_only_the_selected_app(self):
+        with mock.patch.object(portal.MEDIA_ADDONS["immich"], "issue_plan",
+                               return_value={"ready": True, "plan_token": "i"}) as check, \
+             mock.patch.object(portal.MEDIA_ADDONS["searxng"], "install") as unrelated, \
+             mock.patch.object(portal.MEDIA_ADDONS["immich"], "install",
+                               return_value={"all_started": False}) as selected, \
+             mock.patch.object(portal, "confirm_local_service", return_value=True):
+            self.assertEqual(self.post("/api/services/addon/check", {"app":"immich"})[1]["plan_token"], "i")
+            status, result = self.post("/api/services/addon/install", {
+                "app":"immich", "plan_token":"i", "explicit_confirmation":"INSTALL SELECTED ADD-ON",
+            })
+        self.assertEqual(status, 200)
+        self.assertFalse(result["all_started"])
+        check.assert_called_once_with()
+        selected.assert_called_once_with("i")
+        unrelated.assert_not_called()
+
+    def test_optional_install_needs_native_confirmation(self):
+        with mock.patch.object(portal, "confirm_local_service", return_value=False), \
+             mock.patch.object(portal.MEDIA_ADDONS["searxng"], "install") as app:
+            with self.assertRaises(HTTPError) as err:
+                self.post("/api/services/addon/install", {
+                    "app":"searxng", "plan_token":"s", "explicit_confirmation":"INSTALL SELECTED ADD-ON",
+                })
+            self.assertEqual(err.exception.code, 409)
+            app.assert_not_called()
+
+    def test_named_advertisement_requires_readiness_and_native_confirmation(self):
+        with mock.patch.object(portal.tailscale_media,"issue_plan",
+                               return_value={"ready":True, "plan_token":"t"}) as check, \
+             mock.patch.object(portal.tailscale_media,"register",
+                               return_value={"status":"pending_approval","registered":True}) as register, \
+             mock.patch.object(portal, "confirm_local_service", return_value=True):
+            with self.assertRaises(HTTPError) as err:
+                self.post("/api/services/tailscale/check", {"app":"jellyfin"})
+            self.assertEqual(err.exception.code,400)
+            check.assert_not_called()
+            self.post("/api/services/tailscale/check", {"app":"jellyfin", "setup_complete":True})
+            status, result = self.post("/api/services/tailscale/register", {
+                "plan_token":"t","setup_complete":True,"explicit_confirmation":"REGISTER PRIVATE SERVICE",
+            })
+        self.assertEqual(status,200)
+        self.assertEqual(result["status"],"pending_approval")
+        register.assert_called_once_with("t",setup_complete=True)
+
+    def test_new_setup_routes_reject_remote_host_before_check_or_write(self):
+        routes = ("/api/services/addon/check", "/api/services/addon/install",
+                  "/api/services/tailscale/check", "/api/services/tailscale/register", "/api/desktop/export")
+        for route in routes:
+            with self.subTest(route=route):
+                request = Request(self.base + route, data=b"{}", method="POST", headers={
+                    "Content-Type":"application/json", "X-Conflux-Token":portal.TOKEN,
+                    "Origin":self.base, "Host":"portal.example.ts.net",
+                })
+                with self.assertRaises(HTTPError) as error:
+                    urlopen(request, timeout=3)
+                self.assertEqual(error.exception.code,403)
+
+    def test_export_desktop_launcher_is_opt_in(self):
+        with mock.patch.object(portal, "export_desktop_launcher", return_value="/checkout/Conflux Portal.desktop") as export:
+            self.get("/")
+            export.assert_not_called()
+            status, result = self.post("/api/desktop/export", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(result["desktop_entry"], "/checkout/Conflux Portal.desktop")
+        export.assert_called_once_with()
+
     def test_existing_service_storage_preview_never_mutates(self):
         plan = {"will_change":True, "plan_token":"mock-token",
                 "service":"jellyfin", "destination":"/media"}

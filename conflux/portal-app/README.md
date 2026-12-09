@@ -230,6 +230,8 @@ If you are already in `conflux/portal-app`, skip the `cd` command. Open `http://
 
 **One-time setup:** Start the Portal normally from your cloned repository. In the new **Updates & Setup** room, click **Add to Applications Menu**. A user-local `Conflux Portal` entry is created for KDE and other compatible Linux desktop environments. No `sudo` is used. Search for **Conflux Portal** in your Linux application menu thereafter. It reuses the server only when it belongs to **that exact installed Portal checkout**. If an older ZIP copy or a different clone is already using `127.0.0.1:8765`, it reports the conflict instead of silently opening the wrong instance.
 
+To put a launcher on your desktop, click **Create drag-to-desktop launcher** in **Updates & Setup**. It creates an executable, Git-ignored `Conflux Portal.desktop` in your local CrystalCove checkout. Drag it onto your desktop in Dolphin. The launcher still points to that checkout. If you move the checkout itself, create a new launcher from its new location.
+
 **Update sequence:**
 
 1. **Check for Updates** contacts the official public CrystalCove **main** repository over HTTPS. It does not require an SSH key passphrase or update working files.
