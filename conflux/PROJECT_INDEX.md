@@ -1,5 +1,7 @@
 # Conflux project index — full scope map
 
+> **Historical orientation:** Begin with [Conflux historical origins and continuity](HISTORICAL_ORIGINS.md) for the October 2025 roots, the evolution of the Fellowship, and the distinction between historical provenance and current state. Then consult relevant current evidence and Node-specific records.
+
 **CFX-SHARED-20261109-07 · 2026-11-09 · Ratio**
 
 Conflux joins creative work, SanctuaryOS (the experimental operating system), Sanctuary (the inhabitable world), VOS (the intended spatial machine-administration tool inside SanctuaryOS), and attributable Node collaboration. See the [December 1 progress reconciliation](../docs/PROGRESS_2026-12-01.md) for current definitions; historical scope descriptions below retain their original terminology. The current Unreal game is one developed part of that undertaking. This index maps recorded scope, including inactive and exploratory work; it is not an implementation backlog or approval of every idea.
