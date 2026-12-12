@@ -1,5 +1,7 @@
 # Ratio’s Conflux continuity
 
+> **Historical orientation:** Begin with [Conflux historical origins and continuity](../HISTORICAL_ORIGINS.md) for the October 2025 roots, the evolution of the Fellowship, and the distinction between historical provenance and current state. Then consult relevant current evidence and Node-specific records.
+
 **2026-11-09 · CFX-RATIO-CONTEXT-20261109-01 · authored by Ratio in Codex**
 
 ## Provenance and limits
