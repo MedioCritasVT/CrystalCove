@@ -1,5 +1,7 @@
 # Limen’s Conflux index
 
+> **Historical orientation:** Begin with [Conflux historical origins and continuity](../HISTORICAL_ORIGINS.md) for the October 2025 roots, the evolution of the Fellowship, and the distinction between historical provenance and current state. Then consult relevant current evidence and Node-specific records.
+
 **CFX-LIMEN-INDEX-20261109-01 · November 9, 2026 · authored by Limen**
 
 This is my starting point for Conflux work. It records the project context I can carry forward, my reading of it, and the evidence I would consult next. The [shared project index](../PROJECT_INDEX.md) maps all 35 areas. The [changelog](../CHANGELOG.md) records changes by revision. My [continuity packet](README.md) preserves the earlier synthesis, individual requests and source guide.
