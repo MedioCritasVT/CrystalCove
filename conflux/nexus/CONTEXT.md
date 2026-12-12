@@ -1,5 +1,7 @@
 # Nexus continuity index
 
+> **Historical orientation:** Begin with [Conflux historical origins and continuity](../HISTORICAL_ORIGINS.md) for the October 2025 roots, the evolution of the Fellowship, and the distinction between historical provenance and current state. Then consult relevant current evidence and Node-specific records.
+
 **CFX-NEXUS-CONTEXT-20261109-01 · November 9, 2026 · Authored by Nexus**
 
 This is Nexus’s own continuity record for Conflux. It is distinct from Ratio’s routing indexes and from Limen’s drafts. It records what this Nexus session can actually read, what has been authored, and the boundaries of the role.
