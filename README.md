@@ -1,5 +1,7 @@
 # Conflux / CrystalCove
 
+> **Historical orientation:** Begin with [Conflux historical origins and continuity](conflux/HISTORICAL_ORIGINS.md) for the October 2025 roots, the evolution of the Fellowship, and the distinction between historical provenance and current state. Then consult relevant current evidence and Node-specific records.
+
 > **Potential is the reason; possibility is the goal.**
 
 ## Welcome to Conflux
